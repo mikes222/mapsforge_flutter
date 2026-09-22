@@ -112,7 +112,8 @@ Your application should then decide how to apply it. Common approaches:
 
 - **Compute active categories** via:
   - `styleMenu.categoriesForLayer(layer)`
-  - This includes the layer’s categories plus categories from its `parent` and referenced `overlay` layers.
+  - This includes the layer’s categories plus categories from its `parent` and from the referenced `overlay` layers the theme enables (`enabled="true"`). As in mapsforge, an overlay without `enabled="true"` is off by default.
+  - To show an overlay the user switches on, add its categories: `styleMenu.categoriesForLayerId(overlayId)`.
 - Rebuild / reload your map rendering pipeline with the new active category set.
 
 (Exactly how categories affect rendering depends on how you integrate the RenderTheme in your map renderer.)
