@@ -44,6 +44,21 @@ void main() {
     expect(() => RenderThemeBuilder.createFromFile("nonexistent.xml"), throwsA(isA<FileSystemException>()));
   });
 
+  test('should accept a category on hillshading', () {
+    // Java mapsforge reads `cat` on <hillshading>; themes such as Elevate set it.
+    final xml = '''<?xml version="1.0" encoding="UTF-8"?>
+<rendertheme xmlns="http://mapsforge.org/renderTheme" version="6">
+  <rule e="way" k="natural" v="sea"><area fill="#ffffff" /></rule>
+  <rule e="way" k="*" v="*">
+    <hillshading cat="nocity" zoom-min="9" zoom-max="17" />
+  </rule>
+  <hillshading cat="nocity" zoom-min="9" zoom-max="17" />
+</rendertheme>
+''';
+
+    expect(RenderThemeBuilder.createFromString(xml), isNotNull);
+  });
+
   test('should parse stylemenu', () {
     final xml = '''<?xml version="1.0" encoding="UTF-8"?>
 <rendertheme xmlns="http://mapsforge.org/renderTheme" version="6">
