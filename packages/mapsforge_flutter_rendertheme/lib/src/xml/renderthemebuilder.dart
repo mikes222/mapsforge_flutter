@@ -235,7 +235,7 @@ class RenderThemeBuilder {
       } else if (BASE_TEXT_SIZE == name) {
         baseTextSize = XmlUtils.parseNonNegativeFloat(name, value);
       } else {
-        throw Exception("$name=$value");
+        XmlUtils.unknownAttribute("rendertheme", name, value);
       }
     }
     assert(rootElement.children.isNotEmpty);

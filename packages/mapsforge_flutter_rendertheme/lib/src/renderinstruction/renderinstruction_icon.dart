@@ -106,7 +106,7 @@ class RenderinstructionIcon extends Renderinstruction with BaseSrcMixin, BitmapS
       } else if (Renderinstruction.POSITION == name) {
         position = MapPositioning.values.firstWhere((e) => e.toString().toLowerCase().contains(value));
       } else {
-        throw Exception("Parsing problems $name=$value");
+        XmlUtils.unknownAttribute(rootElement.name.toString(), name, value);
       }
     }
   }

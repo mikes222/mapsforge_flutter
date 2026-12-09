@@ -115,7 +115,7 @@ class RenderinstructionPolyline extends Renderinstruction with BaseSrcMixin, Bit
       } else if (Renderinstruction.CURVE == name) {
         curve = value;
       } else {
-        throw Exception("Parsing problems $name=$value");
+        XmlUtils.unknownAttribute(rootElement.name.toString(), name, value);
       }
     }
   }
