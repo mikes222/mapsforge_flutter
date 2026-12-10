@@ -190,10 +190,11 @@ class DatastoreRenderer extends Renderer {
   @override
   @mustCallSuper
   void dispose() {
+    // Fail new/_reader waits before tearing down theme/datastore/isolate copies.
+    _disposed = true;
     tileDependencies?.dispose();
     rendertheme.dispose();
     datastore.dispose();
-    _disposed = true;
     Future<IsolateDatastoreReader>? isolateReader = _isolateReader;
     _isolateReader = null;
     if (isolateReader != null) unawaited(isolateReader.then((reader) => reader.dispose(), onError: (_) {}));
