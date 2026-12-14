@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:mapsforge_flutter_core/utils.dart';
 
 mixin BitmapSrcMixin {
@@ -10,6 +12,13 @@ mixin BitmapSrcMixin {
 
   int _bitmapHeight = DEFAULT_SIZE;
 
+  /// Whether the width and the height were set (from `symbol-width` and
+  /// `symbol-height` in the theme, or by code) rather than left at
+  /// [DEFAULT_SIZE].
+  bool _bitmapWidthSet = false;
+
+  bool _bitmapHeightSet = false;
+
   int _bitmapPercent = 100;
 
   /// stroke will be drawn thicker at or above this zoomlevel
@@ -21,6 +30,8 @@ mixin BitmapSrcMixin {
     bitmapSrc = base.bitmapSrc;
     _bitmapWidth = base._bitmapWidth;
     _bitmapHeight = base._bitmapHeight;
+    _bitmapWidthSet = base._bitmapWidthSet;
+    _bitmapHeightSet = base._bitmapHeightSet;
     _bitmapPercent = base._bitmapPercent;
     _bitmapMinZoomLevel = base._bitmapMinZoomLevel;
     _color = base._color;
@@ -37,14 +48,17 @@ mixin BitmapSrcMixin {
 
   int getBitmapHeight() {
     if (_bitmapPercent > 0 && _bitmapPercent != 100) {
-      return (_bitmapHeight * _bitmapPercent / 100.0).round();
+      int height = (_bitmapHeight * _bitmapPercent / 100.0).round();
+      // a side derived from the image's proportions stays visible (0 would draw the image at its intrinsic size)
+      return _bitmapWidthSet && !_bitmapHeightSet ? max(1, height) : height;
     }
     return _bitmapHeight;
   }
 
   int getBitmapWidth() {
     if (_bitmapPercent > 0 && _bitmapPercent != 100) {
-      return (_bitmapWidth * _bitmapPercent / 100.0).round();
+      int width = (_bitmapWidth * _bitmapPercent / 100.0).round();
+      return _bitmapHeightSet && !_bitmapWidthSet ? max(1, width) : width;
     }
     return _bitmapWidth;
   }
@@ -59,10 +73,34 @@ mixin BitmapSrcMixin {
 
   void setBitmapWidth(int bitmapWidth) {
     _bitmapWidth = bitmapWidth;
+    _bitmapWidthSet = true;
   }
 
   void setBitmapHeight(int bitmapHeight) {
     _bitmapHeight = bitmapHeight;
+    _bitmapHeightSet = true;
+  }
+
+  /// True if a bitmap is set and only one of its width and height is: the
+  /// other side is [DEFAULT_SIZE] until [applyIntrinsicBitmapSize] derives it
+  /// from the bitmap's own proportions.
+  bool get bitmapSizeOneSided => bitmapSrc != null && _bitmapWidthSet != _bitmapHeightSet;
+
+  /// Derives the side the theme did not give from the side it gave and the
+  /// bitmap's intrinsic [width] and [height], so that the bitmap keeps its
+  /// proportions, as mapsforge does: `symbol-height="16"` on a 32×16 image
+  /// draws it 32×16 rather than 20×16.
+  ///
+  /// Does nothing unless [bitmapSizeOneSided], or if the intrinsic size is not
+  /// a positive finite size. The result is at least 1 px.
+  void applyIntrinsicBitmapSize(double width, double height) {
+    if (!bitmapSizeOneSided) return;
+    if (!width.isFinite || !height.isFinite || width <= 0 || height <= 0) return;
+    if (_bitmapHeightSet) {
+      _bitmapWidth = max(1, (_bitmapHeight * width / height).round());
+    } else {
+      _bitmapHeight = max(1, (_bitmapWidth * height / width).round());
+    }
   }
 
   void setBitmapColorFromNumber(int color) {

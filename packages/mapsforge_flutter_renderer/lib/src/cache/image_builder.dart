@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:mapsforge_flutter_core/model.dart';
 import 'package:mapsforge_flutter_renderer/src/ui/symbol_image.dart';
 
 /// A utility class for creating `SymbolImage` objects from raw byte data.
@@ -34,6 +35,32 @@ class ImageBuilder {
 
       SymbolImage result = SymbolImage(img);
       return result;
+    }
+  }
+
+  /// Returns the intrinsic size of PNG data without decoding its pixels.
+  Future<MapSize> getPngSize(Uint8List bytes) async {
+    ui.ImmutableBuffer buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    try {
+      ui.ImageDescriptor descriptor = await ui.ImageDescriptor.encoded(buffer);
+      try {
+        return MapSize(width: descriptor.width.toDouble(), height: descriptor.height.toDouble());
+      } finally {
+        descriptor.dispose();
+      }
+    } finally {
+      buffer.dispose();
+    }
+  }
+
+  /// Returns the intrinsic size of SVG data: the size [createSvgSymbol] draws
+  /// it at when no target size is given.
+  Future<MapSize> getSvgSize(Uint8List bytes) async {
+    PictureInfo pictureInfo = await vg.loadPicture(SvgBytesLoader(bytes), null);
+    try {
+      return MapSize(width: pictureInfo.size.width, height: pictureInfo.size.height);
+    } finally {
+      pictureInfo.picture.dispose();
     }
   }
 

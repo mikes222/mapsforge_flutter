@@ -1,3 +1,4 @@
+import 'package:mapsforge_flutter_core/model.dart';
 import 'package:mapsforge_flutter_renderer/src/cache/image_loader.dart';
 import 'package:mapsforge_flutter_renderer/src/ui/symbol_image.dart';
 
@@ -24,4 +25,10 @@ abstract class SymbolCache {
   /// The symbol is identified by its source path [src]. If [width] and [height]
   /// are provided, the symbol is resized accordingly.
   Future<SymbolImage?> getOrCreateSymbol(String src, int width, int height);
+
+  /// Returns the intrinsic size of the image at [src], or null if it is not
+  /// known. Used to give a bitmap for which the theme sets only one side its
+  /// other side (see `Rendertheme.resolveBitmapSizes`). This default knows no
+  /// sizes, which keeps the previous behaviour.
+  Future<MapSize?> getIntrinsicSize(String src) async => null;
 }
