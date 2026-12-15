@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:logging/logging.dart';
@@ -154,6 +155,10 @@ class DatastoreRenderer extends Renderer {
 
   bool _disposed = false;
 
+  /// The picture of a tile outside the map, per tile size: all such tiles look the same, so they share one bitmap and
+  /// each job gets a clone of it.
+  final Map<double, Future<TilePicture>> _outsidePictures = {};
+
   /// Object pool for RenderInfo sets to reduce garbage collection.
   static final ObjectPool<Set<RenderInfo>> _renderInfoSetPool = ObjectPool<Set<RenderInfo>>(
     factory: () => <RenderInfo>{},
@@ -195,6 +200,10 @@ class DatastoreRenderer extends Renderer {
     tileDependencies?.dispose();
     rendertheme.dispose();
     datastore.dispose();
+    for (Future<TilePicture> picture in _outsidePictures.values) {
+      unawaited(picture.then((picture) => picture.dispose(), onError: (_) {}));
+    }
+    _outsidePictures.clear();
     Future<IsolateDatastoreReader>? isolateReader = _isolateReader;
     _isolateReader = null;
     if (isolateReader != null) unawaited(isolateReader.then((reader) => reader.dispose(), onError: (_) {}));
@@ -231,7 +240,7 @@ class DatastoreRenderer extends Renderer {
 
     //timing.lap(100, "RenderContext ${renderContext} created");
     if (layerContainerCollection == null) {
-      return JobResult.unsupported();
+      return _outsideTile(job.tile);
     }
 
     UiCanvas canvas = UiCanvas.forRecorder(MapsforgeSettingsMgr().tileSize, MapsforgeSettingsMgr().tileSize);
@@ -259,6 +268,9 @@ class DatastoreRenderer extends Renderer {
         renderInfo.render(renderContext);
       }
     }
+    // After the labels drawn into the tile, as mapsforge does. Labels drawn in a separate layer are not cut at the
+    // map's edge, as with mapsforge's label layer.
+    await _fillOutside(canvas, projection, leftUpper);
     session.checkpoint("data read and prepared");
     TilePicture? picture = await canvas.finalizeBitmap();
     canvas.dispose();
@@ -267,6 +279,80 @@ class DatastoreRenderer extends Renderer {
     //_log.info("ways: ${mapReadResult.ways.length}, Areas: ${Area.count}, ShapePaintPolylineContainer: ${ShapePaintPolylineContainer.count}");
     return JobResult.normal(picture, layerContainerCollection.labels);
   }
+
+  /// The map's bounding box, or null if it cannot be read. Asked from the reader each time: a datastore copied into
+  /// the reader isolate must not be opened here as well, and a multimap datastore may change its bounds.
+  Future<BoundingBox?> _mapBoundingBox() async {
+    try {
+      return await (await _reader()).getBoundingBox();
+    } catch (error) {
+      _log.fine("No bounding box for map-background-outside: $error");
+      return null;
+    }
+  }
+
+  /// A tile with no map data: filled with the theme's `map-background-outside`
+  /// if it lies outside the map's bounding box, as mapsforge does. A tile in
+  /// the bounding box without data, such as one at a zoom level the map does
+  /// not cover, stays unsupported, as every tile does without that colour.
+  Future<JobResult> _outsideTile(Tile tile) async {
+    int? outside = rendertheme.getMapBackgroundOutside();
+    if (outside == null) return JobResult.unsupported();
+    BoundingBox? box = await _mapBoundingBox();
+    // disposed while the bounding box was read: the cache is gone, do not fill it again
+    if (_disposed) throw StateError('DatastoreRenderer disposed');
+    if (box == null || tile.getBoundingBox().intersects(box)) return JobResult.unsupported();
+    double tileSize = MapsforgeSettingsMgr().tileSize;
+    Future<TilePicture> shared = _outsidePictures.putIfAbsent(tileSize, () => _drawOutsidePicture(outside, tileSize));
+    TilePicture picture;
+    try {
+      picture = await shared;
+    } catch (_) {
+      // let a later job try again
+      if (identical(_outsidePictures[tileSize], shared)) _outsidePictures.remove(tileSize);
+      rethrow;
+    }
+    if (_disposed) throw StateError('DatastoreRenderer disposed');
+    return JobResult.normal(picture.clone());
+  }
+
+  static Future<TilePicture> _drawOutsidePicture(int outside, double tileSize) async {
+    UiCanvas canvas = UiCanvas.forRecorder(tileSize, tileSize);
+    canvas.expose().drawRect(ui.Rect.fromLTWH(0, 0, tileSize, tileSize), _outsidePaint(outside));
+    TilePicture picture = await canvas.finalizeBitmap();
+    canvas.dispose();
+    return picture;
+  }
+
+  /// Fills the part of a tile outside the map's bounding box with the theme's
+  /// `map-background-outside`, over whatever was drawn there, as mapsforge
+  /// does.
+  Future<void> _fillOutside(UiCanvas canvas, PixelProjection projection, Mappoint leftUpper) async {
+    int? outside = rendertheme.getMapBackgroundOutside();
+    if (outside == null) return;
+    BoundingBox? box = await _mapBoundingBox();
+    if (box == null) return;
+    double tileSize = MapsforgeSettingsMgr().tileSize;
+    ui.Rect tileRect = ui.Rect.fromLTWH(0, 0, tileSize, tileSize);
+    MapRectangle inside = projection.boundingBoxToRectangle(box);
+    ui.Rect insideRect = ui.Rect.fromLTRB(
+      inside.left - leftUpper.x,
+      inside.top - leftUpper.y,
+      inside.right - leftUpper.x,
+      inside.bottom - leftUpper.y,
+    );
+    if (insideRect.left <= 0 && insideRect.top <= 0 && insideRect.right >= tileSize && insideRect.bottom >= tileSize) return;
+    ui.Path path = ui.Path()
+      ..fillType = ui.PathFillType.evenOdd
+      ..addRect(tileRect)
+      ..addRect(insideRect.intersect(tileRect));
+    canvas.expose().drawPath(path, _outsidePaint(outside));
+  }
+
+  /// [ui.BlendMode.src], so that a transparent colour clears what is there.
+  static ui.Paint _outsidePaint(int color) => ui.Paint()
+    ..color = ui.Color(color)
+    ..blendMode = ui.BlendMode.src;
 
   @override
   Future<JobResult> retrieveLabels(JobRequest job) async {
