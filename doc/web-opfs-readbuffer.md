@@ -118,31 +118,36 @@ curl -sD - -o NUL -X OPTIONS \
 
 Web `'Color' isn't a type` cascades are a **Dart/Flutter analyzer/compiler** issue, **not** Android AAPT/Gradle. Raising `compileSdk` cannot fix them.
 
-`system_info2` used by `complete_example` is **pure Dart** (no Android plugin); it does not require a high compileSdk. App modules in this checkout already use `compileSdk = 37`.
+`complete_example` no longer depends on `system_info2` (that package broke web JS compile via large integer literals). `MemoryMgr` is a no-op reporter on all platforms. App modules in this checkout already use `compileSdk = 37`.
 
-If Android **plugin subprojects** fail AAR metadata checks, add this to the example’s root `android/build.gradle.kts` (Kotlin DSL; sets modern `compileSdk`, not `compileSdkVersion`):
+If Android **plugin subprojects** fail AAR metadata checks, add this to the example’s root `android/build.gradle.kts` (Kotlin DSL; sets modern `compileSdk`, not `compileSdkVersion`). Guard `afterEvaluate` because Flutter’s `evaluationDependsOn(":app")` may already have evaluated `:app`:
 
 ```kotlin
 val minCompileSdk = 37
-subprojects {
-    afterEvaluate {
-        val android = extensions.findByName("android") ?: return@afterEvaluate
-        try {
-            val getCompileSdk = android.javaClass.methods.firstOrNull {
-                it.name == "getCompileSdk" && it.parameterCount == 0
-            } ?: return@afterEvaluate
-            val setCompileSdk = android.javaClass.methods.firstOrNull {
-                it.name == "setCompileSdk" &&
-                    it.parameterCount == 1 &&
-                    (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
-                        it.parameterTypes[0] == Integer::class.java)
-            } ?: return@afterEvaluate
-            val current = getCompileSdk.invoke(android) as? Int ?: return@afterEvaluate
-            if (current in 1 until minCompileSdk) {
-                setCompileSdk.invoke(android, minCompileSdk)
-            }
-        } catch (_: Exception) {
+fun Project.liftCompileSdkIfNeeded() {
+    val android = extensions.findByName("android") ?: return
+    try {
+        val getCompileSdk = android.javaClass.methods.firstOrNull {
+            it.name == "getCompileSdk" && it.parameterCount == 0
+        } ?: return
+        val setCompileSdk = android.javaClass.methods.firstOrNull {
+            it.name == "setCompileSdk" &&
+                it.parameterCount == 1 &&
+                (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                    it.parameterTypes[0] == Integer::class.java)
+        } ?: return
+        val current = getCompileSdk.invoke(android) as? Int ?: return
+        if (current in 1 until minCompileSdk) {
+            setCompileSdk.invoke(android, minCompileSdk)
         }
+    } catch (_: Exception) {
+    }
+}
+subprojects {
+    if (state.executed) {
+        liftCompileSdkIfNeeded()
+    } else {
+        afterEvaluate { liftCompileSdkIfNeeded() }
     }
 }
 ```
