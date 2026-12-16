@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:complete_example/context_menu/my_context_menu.dart';
 import 'package:complete_example/marker/my_marker_datastore.dart';
+import 'package:complete_example/services/web_map_store.dart';
 import 'package:complete_example/widget/performance_widget.dart';
 import 'package:ecache/ecache.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:mapsforge_flutter/gesture.dart';
@@ -174,23 +176,31 @@ class _MapViewScreenState extends State<MapViewScreen> {
     MapsforgeSettingsMgr().setDeviceScaleFactor(ratio);
     MapsforgeSettingsMgr().setFontScaleFactor(ratio);
 
-    // Hillshading needs resources from filesystem
-    Directory directory = await getTemporaryDirectory();
-    // configure a loader to read images from the filesystem for hillshading
-    SymbolCacheMgr().addLoader("file:ele_res/", ImageFileLoader(pathPrefix: "${directory.path}/sicilia_oam/"));
+    // Hillshading needs resources from filesystem (native only)
+    if (!kIsWeb) {
+      Directory directory = await getTemporaryDirectory();
+      // configure a loader to read images from the filesystem for hillshading
+      SymbolCacheMgr().addLoader("file:ele_res/", ImageFileLoader(pathPrefix: "${directory.path}/sicilia_oam/"));
+    }
 
     Renderer renderer;
     Renderer? renderer2;
     if (widget.configuration.rendererType.isOffline) {
-      /// Read the map from the assets folder. Since monaco is small, we can keep it in memory
-      datastore = await IsolateMapfile.createFromFile(filename: widget.downloadPath!.replaceAll(".zip", ".map"));
+      final mapName = (widget.downloadPath ?? widget.configuration.location.getLocalfilename()).replaceAll('.zip', '.map');
+      if (kIsWeb) {
+        // Web: OPFS-backed ReadbufferOpfs + main-thread Mapfile (isolates unsupported).
+        datastore = await openMapfileFromOpfs(mapName);
+      } else {
+        datastore = await IsolateMapfile.createFromFile(filename: mapName);
+      }
 
       // Read the rendertheme from the assets folder.
       String renderthemeString = await rootBundle.loadString(widget.configuration.renderTheme!.fileName);
       _rendertheme = RenderThemeBuilder.createFromString(renderthemeString.toString());
 
       // The renderer converts the compressed data from mapfile to images. The rendertheme defines how the data should be rendered (size, colors, etc).
-      renderer = DatastoreRenderer(datastore!, _rendertheme!, useIsolateReader: !StorageMgr().isEnabled());
+      // Isolates are not available on web.
+      renderer = DatastoreRenderer(datastore!, _rendertheme!, useIsolateReader: !kIsWeb && !StorageMgr().isEnabled());
       //renderer = DummyRenderer(delayMilliseconds: 500);
       if (widget.configuration.renderTheme == RenderTheme.hillshadingTheme) {
         renderer2 = renderer;

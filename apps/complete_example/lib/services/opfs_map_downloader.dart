@@ -16,9 +16,6 @@ import 'package:web/web.dart' as web;
 class OpfsMapDownloader {
   static final _log = Logger('OpfsMapDownloader');
 
-  static const String defaultUrl = 'https://dailyflightbuddy.com/mapsforge_examples/austria.map';
-  static const String defaultFileName = 'austria.map';
-
   /// Bytes per Range request / OPFS write.
   final int chunkSize;
 
@@ -67,9 +64,6 @@ class OpfsMapDownloader {
   }
 
   /// Resolves remote size via HEAD (simple CORS request), or Range `bytes=0-0` + Content-Range.
-  ///
-  /// HEAD does not send a custom `Range` header, so it avoids OPTIONS preflight. Chunked
-  /// downloads still need a working OPTIONS + Allow-Headers: Range on the server.
   Future<int> resolveContentLength(String url) async {
     final head = await _fetch(url, web.RequestInit(method: 'HEAD', mode: 'cors'));
     if (head.ok) {
@@ -99,11 +93,9 @@ class OpfsMapDownloader {
   }
 
   /// Downloads [url] into OPFS as [fileName], then returns a [ReadbufferOpfs] reader.
-  ///
-  /// [onProgress] reports `(receivedBytes, totalBytes)`.
   Future<ReadbufferOpfs> downloadToOpfs({
-    String url = defaultUrl,
-    String fileName = defaultFileName,
+    required String url,
+    required String fileName,
     void Function(int received, int total)? onProgress,
     bool skipIfPresent = true,
   }) async {
@@ -181,7 +173,6 @@ class OpfsMapDownloader {
     final data = buffer.toDart.asUint8List();
 
     if (response.status == 200 && data.length > length) {
-      // Server ignored Range and returned the whole file — refuse (would defeat chunked download).
       throw StateError(
         'Server returned HTTP 200 with ${data.length} bytes for a Range request. '
         'Chunked download requires Accept-Ranges / HTTP 206. Refusing to buffer the whole file.',

@@ -134,21 +134,25 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
     try {
       final filename = widget.configuration.location.getLocalfilename();
 
-      await _downloadService.downloadFile(
+      final path = await _downloadService.downloadFile(
         url: widget.configuration.location.url,
         filename: filename,
         savePath: _downloadPath,
         onProgress: showDownloadProgress,
       );
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(kIsWeb ? 'Download completed! Check your downloads folder.' : 'File saved to: ${_downloadPath ?? filename}'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      if (!mounted) return;
+      setState(() {
+        _downloadPath = path;
+        percent = 100;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(kIsWeb ? 'Download completed into OPFS: $path' : 'File saved to: $path'),
+          backgroundColor: Colors.green,
+        ),
+      );
     } catch (e, stacktrace) {
       print(stacktrace);
       setState(() {
@@ -267,12 +271,12 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
           Icon(Icons.info, color: Colors.blue.shade600),
           const SizedBox(height: 8),
           Text(
-            'Web Download',
+            'Web / OPFS Download',
             style: TextStyle(color: Colors.blue.shade600, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           Text(
-            'The file will be downloaded to your browser\'s default download location.',
+            'The map is downloaded in Range chunks into the Origin Private File System (OPFS), then opened via ReadbufferOpfs. The whole file is never kept in RAM.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.blue.shade700),
           ),

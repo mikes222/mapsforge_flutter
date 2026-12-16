@@ -15,11 +15,11 @@ There is **no** library URL+Range reader on this path. The library only reads lo
 - `Mapfile.createFromSource(source: …)` — any platform
 - `createReadbufferSource(name)` on web → OPFS basename
 
-## `simple_example` (web)
+## Demo app: `complete_example` (web)
 
-Downloads `https://dailyflightbuddy.com/mapsforge_examples/austria.map` into OPFS (`austria.map`) with concurrent Range GETs and serialized OPFS writes, then opens it with `Mapfile.createFromSource`. Non-web builds still load `assets/monaco.map` via `createFromContent`.
+On web, offline maps are downloaded with concurrent Range GETs into OPFS (serialized chunk writes; never the whole file in RAM), then opened with `Mapfile.createFromSource` + `ReadbufferOpfs`. Pick any remote map in the UI (e.g. **Austria** → `austria.map`). Main-thread `Mapfile` is used on web (no `IsolateMapfile`).
 
-Main-thread `Mapfile` is used on web (no `IsolateMapfile`).
+`simple_example` stays the small Monaco asset demo (`createFromContent`); it does not use OPFS.
 
 ## CORS requirements (map host) — required for Chrome
 

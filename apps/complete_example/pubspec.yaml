@@ -60,6 +60,9 @@ dependencies:
   # Mapsforge logging system
   logging: ^1.3.0
 
+  # Browser OPFS / fetch (web only; used by OpfsMapDownloader)
+  web: ^1.1.1
+
   # Workspace
   mapsforge_flutter_core: ^4.1.0
 
