@@ -52,6 +52,8 @@ class RenderinstructionHillshading extends Renderinstruction with BaseSrcMixin i
         always = "true" == (value);
       } else if ("layer" == name) {
         layer = XmlUtils.parseNonNegativeByte("layer", value);
+      } else if (Renderinstruction.CAT == name) {
+        cat = value;
       } else {
         throw Exception("Parsing problems $name=$value");
       }
