@@ -1,5 +1,5 @@
-import 'package:system_info2/system_info2.dart';
-
+/// Native memory report without [system_info2] (that package breaks web JS compile
+/// and is optional for this example's performance overlay).
 class MemoryMgr {
   static MemoryMgr? _instance;
 
@@ -11,26 +11,7 @@ class MemoryMgr {
     return _instance!;
   }
 
-  MemoryStatistics createReport() {
-    MemoryStatistics memoryStatistics = MemoryStatistics();
-    memoryStatistics.totalPhysicalMemory = SysInfo.getTotalPhysicalMemory();
-    memoryStatistics.freePhysicalMemory = SysInfo.getFreePhysicalMemory();
-    memoryStatistics.totalVirtualMemory = SysInfo.getTotalVirtualMemory();
-    memoryStatistics.freeVirtualMemory = SysInfo.getFreeVirtualMemory();
-    memoryStatistics.usedVirtualMemory = SysInfo.getVirtualMemorySize();
-
-    if (memoryStatistics.totalPhysicalMemory > 0) {
-      memoryStatistics.freePhysicalPercent = memoryStatistics.freePhysicalMemory / memoryStatistics.totalPhysicalMemory * 100;
-    }
-    if (memoryStatistics.totalVirtualMemory > 0) {
-      memoryStatistics.freeVirtualPercent = memoryStatistics.freeVirtualMemory / memoryStatistics.totalVirtualMemory * 100;
-    }
-    if (memoryStatistics.totalVirtualMemory > 0) {
-      memoryStatistics.usedVirtualMemoryPercent = memoryStatistics.usedVirtualMemory / memoryStatistics.totalVirtualMemory * 100;
-    }
-
-    return memoryStatistics;
-  }
+  MemoryStatistics createReport() => MemoryStatistics();
 }
 
 //////////////////////////////////////////////////////////////////////////////
@@ -54,6 +35,6 @@ class MemoryStatistics {
 
   @override
   String toString() {
-    return 'totalPhysicalMemory: $totalPhysicalMemory, freePhysicalMemory: $freePhysicalMemory (${freePhysicalPercent.toStringAsFixed(1)}%)\ntotalVirtualMemory: $totalVirtualMemory, freeVirtualMemory: $freeVirtualMemory (${freeVirtualPercent.toStringAsFixed(1)}%)\nusedVirtualMemory: $usedVirtualMemory (${usedVirtualMemoryPercent.toStringAsFixed(1)}%)';
+    return 'Memory stats not collected (system_info2 removed for web/android portability)';
   }
 }
