@@ -48,9 +48,30 @@ class OpfsMapDownloader {
     }
   }
 
-  /// Resolves remote size via HEAD, or Range `bytes=0-0` + Content-Range.
+  static const String _corsHint =
+      'Browser blocked the request (TypeError: Failed to fetch). '
+      'Cross-origin access to the map host requires CORS. On dailyflightbuddy.com set at least: '
+      'Access-Control-Allow-Origin (e.g. * or http://localhost:<port>), '
+      'Access-Control-Allow-Methods: GET, HEAD, OPTIONS, '
+      'Access-Control-Allow-Headers: Range, '
+      'Access-Control-Expose-Headers: Content-Length, Content-Range, Accept-Ranges, '
+      'and answer OPTIONS with 204 (not 405). See doc/web-opfs-readbuffer.md.';
+
+  /// Cross-origin [web.window.fetch] with a CORS-oriented error if the browser blocks it.
+  Future<web.Response> _fetch(String url, [web.RequestInit? init]) async {
+    try {
+      return await web.window.fetch(url.toJS, init ?? web.RequestInit(mode: 'cors')).toDart;
+    } catch (e) {
+      throw StateError('$_corsHint Underlying error: $e');
+    }
+  }
+
+  /// Resolves remote size via HEAD (simple CORS request), or Range `bytes=0-0` + Content-Range.
+  ///
+  /// HEAD does not send a custom `Range` header, so it avoids OPTIONS preflight. Chunked
+  /// downloads still need a working OPTIONS + Allow-Headers: Range on the server.
   Future<int> resolveContentLength(String url) async {
-    final head = await web.window.fetch(url.toJS, web.RequestInit(method: 'HEAD')).toDart;
+    final head = await _fetch(url, web.RequestInit(method: 'HEAD', mode: 'cors'));
     if (head.ok) {
       final raw = head.headers.get('Content-Length');
       if (raw != null && raw.isNotEmpty) {
@@ -59,7 +80,7 @@ class OpfsMapDownloader {
     }
 
     final probeHeaders = web.Headers()..set('Range', 'bytes=0-0');
-    final range = await web.window.fetch(url.toJS, web.RequestInit(method: 'GET', headers: probeHeaders)).toDart;
+    final range = await _fetch(url, web.RequestInit(method: 'GET', headers: probeHeaders, mode: 'cors'));
     if (range.status != 206 && !range.ok) {
       throw StateError('Could not determine Content-Length for $url (status ${range.status})');
     }
@@ -150,7 +171,7 @@ class OpfsMapDownloader {
   Future<Uint8List> _fetchRange(String url, int offset, int length) async {
     final end = offset + length - 1;
     final headers = web.Headers()..set('Range', 'bytes=$offset-$end');
-    final response = await web.window.fetch(url.toJS, web.RequestInit(method: 'GET', headers: headers)).toDart;
+    final response = await _fetch(url, web.RequestInit(method: 'GET', headers: headers, mode: 'cors'));
 
     if (response.status != 206 && response.status != 200) {
       throw StateError('Range GET failed for $url [$offset-$end]: HTTP ${response.status}');

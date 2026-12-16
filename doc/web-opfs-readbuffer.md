@@ -21,23 +21,98 @@ Downloads `https://dailyflightbuddy.com/mapsforge_examples/austria.map` into OPF
 
 Main-thread `Mapfile` is used on web (no `IsolateMapfile`).
 
-## CORS requirements (map host)
+## CORS requirements (map host) — required for Chrome
 
-Michael controls CORS on `dailyflightbuddy.com`. For Chrome (JS and Wasm) the host must allow the Flutter web origin to:
+Probed 2026-12-16 (Europe/Vienna): the map URL supports `Accept-Ranges: bytes` and returns `206` for Range GETs, but **still sends no `Access-Control-*` headers**. `OPTIONS` returns **405 Not Allowed**. Chrome then fails with `TypeError: Failed to fetch` on the first cross-origin `HEAD` from `http://localhost:<port>`.
 
-1. **HEAD** and/or **GET** with `Range`
-2. Respond to **OPTIONS** preflight when `Range` is requested (non-safelisted header)
-3. Send ACAO (and credentials policy as needed), e.g.:
+This is a **server CORS** issue, not a full-file download bug. Chunked Range downloads cannot work from the browser until CORS is fixed. Do **not** work around by buffering the whole `.map` in RAM.
+
+### What the browser needs
+
+For Flutter web (origin typically `http://localhost:XXXX`):
+
+| Request | Why |
+| --- | --- |
+| `HEAD` / `GET` response | Must include `Access-Control-Allow-Origin` (`*` or the exact localhost origin). Otherwise even a “simple” HEAD fails with Failed to fetch. |
+| `OPTIONS` preflight | Required because chunked download sets the non-safelisted `Range` request header. Must **not** be 405. |
+| `Allow-Headers: Range` | So the preflight permits Range GETs. |
+| `Expose-Headers` | So JS can read `Content-Length` / `Content-Range`. |
+
+Required response headers (on the map file location, including OPTIONS):
 
 ```http
-Access-Control-Allow-Origin: <flutter-web-origin>   # or *
+Access-Control-Allow-Origin: *
 Access-Control-Allow-Methods: GET, HEAD, OPTIONS
 Access-Control-Allow-Headers: Range
 Access-Control-Expose-Headers: Content-Length, Content-Range, Accept-Ranges
 Accept-Ranges: bytes
 ```
 
-Without this, `OpfsMapDownloader` cannot fetch chunks from the browser.
+If you cannot use `*`, echo the request `Origin` (e.g. `http://localhost:xxxxx`) instead.
+
+### nginx snippet
+
+```nginx
+location /mapsforge_examples/ {
+    # existing file serving…
+    add_header Accept-Ranges bytes always;
+    add_header Access-Control-Allow-Origin "*" always;
+    add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS" always;
+    add_header Access-Control-Allow-Headers "Range" always;
+    add_header Access-Control-Expose-Headers "Content-Length, Content-Range, Accept-Ranges" always;
+
+    if ($request_method = OPTIONS) {
+        add_header Access-Control-Allow-Origin "*";
+        add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS";
+        add_header Access-Control-Allow-Headers "Range";
+        add_header Access-Control-Max-Age 86400;
+        add_header Content-Length 0;
+        return 204;
+    }
+}
+```
+
+### Apache snippet
+
+```apache
+<Location "/mapsforge_examples/">
+  Header always set Access-Control-Allow-Origin "*"
+  Header always set Access-Control-Allow-Methods "GET, HEAD, OPTIONS"
+  Header always set Access-Control-Allow-Headers "Range"
+  Header always set Access-Control-Expose-Headers "Content-Length, Content-Range, Accept-Ranges"
+  Header always set Accept-Ranges "bytes"
+
+  RewriteEngine On
+  RewriteCond %{REQUEST_METHOD} OPTIONS
+  RewriteRule ^(.*)$ $1 [R=204,L]
+</Location>
+```
+
+### Cloudflare Transform Rule (approx.)
+
+Modify response headers for `https://dailyflightbuddy.com/mapsforge_examples/*`:
+
+- Set `Access-Control-Allow-Origin` = `*`
+- Set `Access-Control-Allow-Methods` = `GET, HEAD, OPTIONS`
+- Set `Access-Control-Allow-Headers` = `Range`
+- Set `Access-Control-Expose-Headers` = `Content-Length, Content-Range, Accept-Ranges`
+
+Plus a separate rule or Worker so `OPTIONS` returns **204** (not origin 405).
+
+### Quick verify (from any machine)
+
+```bash
+curl -sI -H "Origin: http://localhost:8080" \
+  https://dailyflightbuddy.com/mapsforge_examples/austria.map
+# expect Access-Control-Allow-Origin
+
+curl -sD - -o NUL -X OPTIONS \
+  -H "Origin: http://localhost:8080" \
+  -H "Access-Control-Request-Method: GET" \
+  -H "Access-Control-Request-Headers: range" \
+  https://dailyflightbuddy.com/mapsforge_examples/austria.map
+# expect 204 (or 200), not 405, with Allow-Headers: Range
+```
 
 ## Factory note
 
