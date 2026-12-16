@@ -55,7 +55,7 @@ dependencies:
   # Workspace
   mapsforge_flutter_rendertheme: ^4.1.0
 
-  material_ui: any
+  material_ui: ">=1.11.0 <1.15.0"
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -81,10 +81,11 @@ dependencies:
   # For file downloading
   path_provider: ^2.1.6
 
-  # For memory monitoring
+  # For memory monitoring (IO only; stubbed on web via memory_mgr.dart)
   system_info2: ^4.2.0
 
-  material_ui: any
+  # Bound "any" so pub/melos cannot jump to a material_ui that mismatches the SDK.
+  material_ui: ">=1.11.0 <1.15.0"
 dev_dependencies:
   flutter_test:
     sdk: flutter

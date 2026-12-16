@@ -59,8 +59,8 @@ dependencies:
   # Workspace
   mapsforge_flutter_rendertheme: ^4.1.0
 
-  cupertino_ui: any
-  material_ui: any
+  cupertino_ui: ">=1.0.0 <2.0.0"
+  material_ui: ">=1.11.0 <1.15.0"
 dev_dependencies:
   flutter_test:
     sdk: flutter

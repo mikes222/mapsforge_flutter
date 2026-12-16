@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:complete_example/context_menu/my_context_menu.dart';
 import 'package:complete_example/marker/my_marker_datastore.dart';
@@ -176,9 +175,9 @@ class _MapViewScreenState extends State<MapViewScreen> {
     MapsforgeSettingsMgr().setDeviceScaleFactor(ratio);
     MapsforgeSettingsMgr().setFontScaleFactor(ratio);
 
-    // Hillshading needs resources from filesystem (native only)
+    // Hillshading needs resources from filesystem (native only; path_provider on web is limited)
     if (!kIsWeb) {
-      Directory directory = await getTemporaryDirectory();
+      final directory = await getTemporaryDirectory();
       // configure a loader to read images from the filesystem for hillshading
       SymbolCacheMgr().addLoader("file:ele_res/", ImageFileLoader(pathPrefix: "${directory.path}/sicilia_oam/"));
     }

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:complete_example/models/app_models.dart';
 import 'package:complete_example/screens/map_view_screen.dart';
 import 'package:complete_example/services/platform_file_download_service.dart';
@@ -7,6 +5,8 @@ import 'package:complete_example/widget/download_location_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mapsforge_flutter/mapsforge.dart';
+
+import 'file_exists.dart';
 
 class FileDownloadScreen extends StatefulWidget {
   final AppConfiguration configuration;
@@ -169,11 +169,9 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
   void _onLocationSelected(String path) {
     setState(() {
       _downloadPath = path;
-      if (File(path).existsSync()) {
-        setState(() {
-          percent = 100;
-          _isDownloadStarted = true;
-        });
+      if (localFileExists(path)) {
+        percent = 100;
+        _isDownloadStarted = true;
       }
     });
   }
