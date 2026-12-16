@@ -1,13 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:mapsforge_flutter/mapsforge.dart';
 import 'package:mapsforge_flutter_core/model.dart';
 import 'package:mapsforge_flutter_core/utils.dart';
-import 'package:mapsforge_flutter_mapfile/mapfile.dart';
 import 'package:mapsforge_flutter_renderer/cache.dart';
 import 'package:mapsforge_flutter_renderer/shape_painter.dart';
 import 'package:mapsforge_flutter_renderer/ui.dart';
+
+import 'mapfile_loader.dart';
 
 void main() {
   _initLogging();
@@ -17,7 +18,6 @@ void main() {
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(title: 'Mapsforge simple example', home: MyHomePage());
@@ -41,6 +41,8 @@ class _MyHomePageState extends State<MyHomePage> {
 
   MapModel? _mapModel;
 
+  double _loadProgress = 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -62,8 +64,9 @@ class _MyHomePageState extends State<MyHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final title = kIsWeb ? 'Mapsforge web (OPFS austria.map)' : 'Mapsforge simple example';
     return Scaffold(
-      appBar: AppBar(backgroundColor: Theme.of(context).colorScheme.inversePrimary, title: const Text('Mapsforge simple example')),
+      appBar: AppBar(backgroundColor: Theme.of(context).colorScheme.inversePrimary, title: Text(title)),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(8.0),
@@ -83,7 +86,21 @@ class _MyHomePageState extends State<MyHomePage> {
                   return MapsforgeView(mapModel: mapsforgeModel);
                 }
                 // mapModel is still not availabe or no position defined
-                return const CircularProgressIndicator();
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const CircularProgressIndicator(),
+                    if (kIsWeb) ...[
+                      const SizedBox(height: 16),
+                      Text('Downloading austria.map into OPFS… ${(_loadProgress * 100).toStringAsFixed(0)}%'),
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        child: LinearProgressIndicator(value: _loadProgress > 0 ? _loadProgress : null),
+                      ),
+                    ],
+                  ],
+                );
               },
             ),
           ),
@@ -98,27 +115,20 @@ class _MyHomePageState extends State<MyHomePage> {
     double ratio = MediaQuery.devicePixelRatioOf(context);
     MapsforgeSettingsMgr().setDeviceScaleFactor(ratio);
 
-    /// Read the map from the assets folder. Since monaco is small, we can keep it in memory
-    ByteData mapContent = await rootBundle.load("assets/monaco.map");
-    Datastore datastore = await Mapfile.createFromContent(content: mapContent.buffer.asUint8List());
+    final datastore = await loadExampleMapfile(
+      onProgress: (progress) {
+        if (!mounted) return;
+        setState(() => _loadProgress = progress);
+      },
+    );
 
     // Now instantiate our mapModel. Our map does not support zoomlevel beyond 21 so restrict the zoomlevel range. MapModel must be disposed after use.
+    // On web we intentionally use main-thread Mapfile (no IsolateMapfile).
     _mapModel = await MapModelHelper.createOfflineMapModel(datastore: datastore, zoomlevelRange: const ZoomlevelRange(0, 21));
 
-    // For demo purposes we set a position and zoomlevel here. Note that this information would come from e.g. a gps provider in the real world.
-    // Note that the [MapsforgeView] is unable to show something unless there is a position set. Consider using the default position of the mapFile if you do not
-    // have a position available.
-    // See [MapModel.moveTo] and [MapModel.setCenter] for setting positions if there is already an initial position.
-    MapPosition mapPosition = MapPosition(43.7399, 7.4262, 18);
+    final mapPosition = await exampleStartPosition(datastore);
     _mapModel!.setPosition(mapPosition);
 
-    // For demo purposes we could zoom and rotate after each few seconds.
-    // Future.delayed(const Duration(seconds: 15), () {
-    //   mapModel.zoomIn();
-    // });
-    // Future.delayed(const Duration(seconds: 30), () {
-    //   mapModel.rotateTo(20);
-    // });
     return _mapModel!;
   }
 }

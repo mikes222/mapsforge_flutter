@@ -245,12 +245,26 @@ class Mapfile extends MapDatastore {
     return mapFile;
   }
 
+  /// Creates a `Mapfile` from an existing [ReadbufferSource].
+  ///
+  /// Use this on web with [ReadbufferOpfs] (or any custom random-access source)
+  /// after the app has stored the mapfile. Prefer this over [createFromContent]
+  /// for large files.
+  static Future<Mapfile> createFromSource({required ReadbufferSource source, String? preferredLanguage}) async {
+    Mapfile mapFile = Mapfile._(preferredLanguage);
+    await mapFile._init(source);
+    return mapFile;
+  }
+
   /// Creates a `Mapfile` instance from a byte array in memory.
   ///
   /// This is useful for loading map files that are not stored on the local file
   /// system, such as those downloaded from a network.
   /// [content] is the byte content of the .map file.
   /// [preferredLanguage] can be used to select a specific language for labels.
+  ///
+  /// Avoid for large mapfiles (hundreds of MB); use [createFromSource] with
+  /// a file or OPFS-backed [ReadbufferSource] instead.
   static Future<Mapfile> createFromContent({required Uint8List content, String? preferredLanguage}) async {
     assert(content.isNotEmpty);
     Mapfile mapFile = Mapfile._(preferredLanguage);

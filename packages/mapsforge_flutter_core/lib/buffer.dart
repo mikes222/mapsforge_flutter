@@ -11,4 +11,5 @@ export 'src/buffer/deserializer.dart';
 export 'src/buffer/readbuffer.dart';
 export 'src/buffer/readbuffer_factory.dart';
 export 'src/buffer/readbuffer_memory.dart';
+export 'src/buffer/readbuffer_opfs_stub.dart' if (dart.library.js_interop) 'src/buffer/readbuffer_opfs.dart';
 export 'src/buffer/readbuffer_source.dart';
