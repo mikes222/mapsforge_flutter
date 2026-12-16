@@ -2,6 +2,8 @@ import 'package:ecache/ecache.dart';
 import 'package:mapsforge_flutter_core/model.dart';
 import 'package:mapsforge_flutter_core/utils.dart';
 import 'package:mapsforge_flutter_rendertheme/model.dart';
+import 'package:mapsforge_flutter_rendertheme/src/renderinstruction/base_src_mixin.dart';
+import 'package:mapsforge_flutter_rendertheme/src/renderinstruction/bitmap_src_mixin.dart';
 import 'package:mapsforge_flutter_rendertheme/src/rendertheme_zoomlevel.dart';
 import 'package:mapsforge_flutter_rendertheme/src/rule/rule.dart';
 
@@ -57,6 +59,9 @@ class Rendertheme {
   /// Pre-computed rule sets for each zoom level to avoid repeated
   /// rule evaluation during rendering.
   final Map<int, RenderthemeZoomlevel> _renderthemeZoomlevels = {};
+
+  /// Set by the first call of [resolveBitmapSizes].
+  Future<void>? _bitmapSizesResolved;
 
   /// Hash string used for theme identification and caching.
   late final String forHash;
@@ -170,6 +175,45 @@ class Rendertheme {
     }
   }
 
+  /// Gives every bitmap for which the theme sets only `symbol-width` or only
+  /// `symbol-height` its other side from the bitmap's own proportions, as
+  /// mapsforge does. Without this the other side stays
+  /// [BitmapSrcMixin.DEFAULT_SIZE] (20 px) and the bitmap is stretched: an
+  /// image with `symbol-height="8"` is drawn 20×8 whatever its shape.
+  ///
+  /// [intrinsicSize] returns the size of the image at a `src`, or null if it
+  /// cannot be read; such a bitmap keeps [BitmapSrcMixin.DEFAULT_SIZE] for
+  /// the missing side, as before. Only the proportions of the returned size
+  /// are used.
+  ///
+  /// Runs once per theme; later calls return the first call's future. It has
+  /// to complete before zoom levels are prepared, since they copy the sizes;
+  /// `DatastoreRenderer` awaits it before its first job.
+  Future<void> resolveBitmapSizes(Future<MapSize?> Function(String src) intrinsicSize) {
+    return _bitmapSizesResolved ??= _resolveBitmapSizes(intrinsicSize);
+  }
+
+  Future<void> _resolveBitmapSizes(Future<MapSize?> Function(String src) intrinsicSize) async {
+    _OneSidedBitmapCollector collector = _OneSidedBitmapCollector();
+    traverseRules(collector);
+    if (collector.bitmaps.isEmpty) return;
+    Map<String, MapSize?> sizes = {};
+    for (BitmapSrcMixin bitmap in collector.bitmaps) {
+      String src = bitmap.bitmapSrc!;
+      if (!sizes.containsKey(src)) {
+        try {
+          sizes[src] = await intrinsicSize(src);
+        } catch (_) {
+          sizes[src] = null;
+        }
+      }
+      MapSize? size = sizes[src];
+      if (size == null) continue;
+      bitmap.applyIntrinsicBitmapSize(size.width, size.height);
+      if (bitmap is BaseSrcMixin) (bitmap as BaseSrcMixin).boundary = null;
+    }
+  }
+
   /// Traverses all rules in the theme using the visitor pattern.
   ///
   /// Applies the given visitor to all rules in the theme hierarchy,
@@ -224,5 +268,19 @@ class Rendertheme {
       openWayMatchingCache[tags] = result ?? const ZoomlevelRange.none();
     }
     return result;
+  }
+}
+
+/// Collects the render instructions of all rules whose bitmap has only one
+/// side set (see [BitmapSrcMixin.bitmapSizeOneSided]).
+class _OneSidedBitmapCollector extends RuleVisitor {
+  final Set<BitmapSrcMixin> bitmaps = {};
+
+  @override
+  void apply(Rule r) {
+    for (Object instruction in [...r.renderinstructionNodes, ...r.renderinstructionOpenWays, ...r.renderinstructionClosedWays]) {
+      if (instruction is BitmapSrcMixin && instruction.bitmapSizeOneSided) bitmaps.add(instruction);
+    }
+    super.apply(r);
   }
 }

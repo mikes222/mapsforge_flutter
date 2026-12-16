@@ -8,6 +8,7 @@ import 'package:mapsforge_flutter_core/projection.dart';
 import 'package:mapsforge_flutter_core/utils.dart';
 import 'package:mapsforge_flutter_renderer/offline_renderer.dart';
 import 'package:mapsforge_flutter_renderer/shape_painter.dart';
+import 'package:mapsforge_flutter_renderer/src/cache/symbol_cache_mgr.dart';
 import 'package:mapsforge_flutter_renderer/src/datastore_reader.dart';
 import 'package:mapsforge_flutter_renderer/src/ui/tile_picture.dart';
 import 'package:mapsforge_flutter_renderer/src/ui/ui_canvas.dart';
@@ -224,6 +225,10 @@ class DatastoreRenderer extends Renderer {
     var session = PerformanceProfiler().startSession(category: "DatastoreRenderer.executeJob");
     // current performance measurements for isolates indicates that isolates are too slow so it makes no sense to use them currently. Seems
     // we need something like 600ms to start an isolate whereas the whole read-process just needs about 200ms
+    // Symbols given only one side get the other one from their image before the zoom level is prepared; runs once per theme.
+    await rendertheme.resolveBitmapSizes(SymbolCacheMgr().symbolCache.getIntrinsicSize);
+    // disposed while the sizes were read: the rendertheme of this job is disposed too
+    if (_disposed) throw StateError('DatastoreRenderer disposed');
     RenderthemeZoomlevel renderthemeLevel = rendertheme.prepareZoomlevel(job.tile.zoomLevel);
     session.checkpoint("after prepareZoomlevel");
 
@@ -273,6 +278,10 @@ class DatastoreRenderer extends Renderer {
     var session = PerformanceProfiler().startSession(category: "DatastoreRenderer.retrieveLabels");
     // current performance measurements for isolates indicates that isolates are too slow so it makes no sense to use them currently. Seems
     // we need something like 600ms to start an isolate whereas the whole read-process just needs about 200ms
+    // Symbols given only one side get the other one from their image before the zoom level is prepared; runs once per theme.
+    await rendertheme.resolveBitmapSizes(SymbolCacheMgr().symbolCache.getIntrinsicSize);
+    // disposed while the sizes were read: the rendertheme of this job is disposed too
+    if (_disposed) throw StateError('DatastoreRenderer disposed');
     RenderthemeZoomlevel renderthemeLevel = rendertheme.prepareZoomlevel(job.tile.zoomLevel);
 
     LayerContainerCollection? layerContainerCollection = await (await _reader()).readLabels(job.tile, job.rightLower ?? job.tile, renderthemeLevel);
