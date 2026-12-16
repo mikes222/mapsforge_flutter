@@ -114,6 +114,41 @@ curl -sD - -o NUL -X OPTIONS \
 # expect 204 (or 200), not 405, with Allow-Headers: Range
 ```
 
+## Android compileSdk note (unrelated to web Color errors)
+
+Web `'Color' isn't a type` cascades are a **Dart/Flutter analyzer/compiler** issue, **not** Android AAPT/Gradle. Raising `compileSdk` cannot fix them.
+
+`system_info2` used by `complete_example` is **pure Dart** (no Android plugin); it does not require a high compileSdk. App modules in this checkout already use `compileSdk = 37`.
+
+If Android **plugin subprojects** fail AAR metadata checks, add this to the example’s root `android/build.gradle.kts` (Kotlin DSL; sets modern `compileSdk`, not `compileSdkVersion`):
+
+```kotlin
+val minCompileSdk = 37
+subprojects {
+    afterEvaluate {
+        val android = extensions.findByName("android") ?: return@afterEvaluate
+        try {
+            val getCompileSdk = android.javaClass.methods.firstOrNull {
+                it.name == "getCompileSdk" && it.parameterCount == 0
+            } ?: return@afterEvaluate
+            val setCompileSdk = android.javaClass.methods.firstOrNull {
+                it.name == "setCompileSdk" &&
+                    it.parameterCount == 1 &&
+                    (it.parameterTypes[0] == Int::class.javaPrimitiveType ||
+                        it.parameterTypes[0] == Integer::class.java)
+            } ?: return@afterEvaluate
+            val current = getCompileSdk.invoke(android) as? Int ?: return@afterEvaluate
+            if (current in 1 until minCompileSdk) {
+                setCompileSdk.invoke(android, minCompileSdk)
+            }
+        } catch (_: Exception) {
+        }
+    }
+}
+```
+
+Note: root `.gitignore` contains `android/`, so platform Gradle files are **not** in git for these examples; apply locally (or change gitignore if you want them tracked).
+
 ## Factory note
 
 `readbuffer_factory.dart` selects:
