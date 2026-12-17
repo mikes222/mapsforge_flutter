@@ -214,7 +214,8 @@ _rendertheme!.setCategories(categories);
 mapModel.renderChanged(RenderChangedEvent(BoundingBox.max()));
 ```
 
-The first line retrieves all categories defined by the selected layer iteratively. 
+The first line retrieves all categories defined by the selected layer iteratively: its own, its parent's and those of the overlays the theme enables (`enabled="true"`).
+To show an overlay that is off by default, add `styleMenu.categoriesForLayerId(overlayId)` to the set.
 ``Rendertheme.setCategories()`` sets the categories and hence defines what to render. 
 ``MapModel.renderChanged()`` instructs the MapModel to clear the cache and rerender the view. 
 

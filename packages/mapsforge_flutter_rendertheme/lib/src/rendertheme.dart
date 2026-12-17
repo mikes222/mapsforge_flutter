@@ -111,11 +111,11 @@ class Rendertheme {
   }
 
   /// Sets the categories used for rendering. Rules can have a category parameter. When a list of categories is set with this method
-  /// rules which do not match the categories will not be rendered.
+  /// rules which do not match the categories will not be rendered. An empty set renders only the rules without a category, as in
+  /// mapsforge (e.g. a style whose overlays are all off); null renders every rule.
   /// See also https://github.com/mapsforge/mapsforge/blob/master/docs/Rendertheme.md#stylemenus
   void setCategories(Set<String>? categories) {
     _categories = categories;
-    if (_categories != null && _categories!.isEmpty) _categories = null;
     for (var element in _renderthemeZoomlevels.values) {
       element.dispose();
     }
