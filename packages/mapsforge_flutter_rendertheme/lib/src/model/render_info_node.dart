@@ -1,6 +1,7 @@
 import 'package:mapsforge_flutter_core/model.dart';
 import 'package:mapsforge_flutter_rendertheme/model.dart';
 import 'package:mapsforge_flutter_rendertheme/renderinstruction.dart';
+import 'package:mapsforge_flutter_rendertheme/src/renderinstruction/base_src_mixin.dart';
 
 class RenderInfoNode<T extends Renderinstruction> extends RenderInfo<T> {
   final NodeProperties nodeProperties;
@@ -40,8 +41,16 @@ class RenderInfoNode<T extends Renderinstruction> extends RenderInfo<T> {
   MapRectangle getBoundaryAbsolute() {
     if (boundaryAbsolute != null) return boundaryAbsolute!;
     MapRectangle boundary = renderInstruction.getBoundary(this);
+    // The node painters of captions, symbols, icons, path texts and line symbols add dy to the anchor before placing
+    // the boundary (which may contain dy again); the collision box has to be where they paint. A circle's boundary
+    // already holds its dy and its painter draws around anchor + dy, so it needs nothing more.
     Mappoint mappoint = nodeProperties.getCoordinatesAbsolute();
-    boundaryAbsolute = boundary.shift(mappoint);
+    final double dy = switch (renderInstruction) {
+      RenderinstructionCircle() => 0,
+      final BaseSrcMixin src => src.dy,
+      _ => 0,
+    };
+    boundaryAbsolute = boundary.shift(Mappoint(mappoint.x, mappoint.y + dy));
     return boundaryAbsolute!;
   }
 
