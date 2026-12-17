@@ -32,15 +32,13 @@ flutter pub get
 ### 2. Run the Application
 
 ```bash
-# Create the necessary runtime
-flutter create .
-
-# Run on connected device/emulator
-flutter run
-
-# Or run in debug mode
-flutter run --debug
+cd apps/complete_example
+flutter pub get
+# Always Flutter — not `dart run` (that fails with dart:ui unavailable)
+flutter run -d chrome
 ```
+
+Platform folders and `.metadata` are tracked. In Android Studio / VS Code, use a **Flutter** run configuration, not a Dart-only one on `main.dart`.
 
 
 ## Features

@@ -14,9 +14,17 @@
 *.ipr
 *.iws
 .idea/
+# Shared Flutter run configs for example apps (avoid Dart-only launches)
+!apps/*/.idea/
+apps/*/.idea/*
+!apps/*/.idea/runConfigurations/
+!apps/*/.idea/runConfigurations/*.xml
 
 # Visual Studio Code related
 .vscode/
+# Shared Flutter launch configs for example apps
+!apps/*/.vscode/
+!apps/*/.vscode/launch.json
 
 # Flutter/Dart/Pub related
 **/doc/api/

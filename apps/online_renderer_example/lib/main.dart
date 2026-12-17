@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+// Run as a Flutter app only (`flutter run` / Android Studio "Flutter" configuration).
+// `dart run` / a Dart-only run config fails with: dart:ui is not available on this platform.
 import 'package:logging/logging.dart';
 import 'package:mapsforge_flutter/mapsforge.dart';
 import 'package:mapsforge_flutter_core/model.dart';
@@ -7,6 +8,7 @@ import 'package:mapsforge_flutter_renderer/cache.dart';
 import 'package:mapsforge_flutter_renderer/online_renderer.dart';
 import 'package:mapsforge_flutter_renderer/shape_painter.dart';
 import 'package:mapsforge_flutter_renderer/ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   _initLogging();

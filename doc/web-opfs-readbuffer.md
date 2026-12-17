@@ -122,6 +122,8 @@ Web `'Color' isn't a type` cascades are a **Dart/Flutter analyzer/compiler** iss
 
 **About `'Color' isn't a type` storms:** that cascade means `dart:ui` failed to resolve (first error is often `Target of URI doesn't exist: 'dart:ui'`). It shows up when analyzing Flutter/`material_ui` sources without a Flutter package config. It is **not** fixed by raising Android `compileSdk`. On Flutter 3.50.2, `flutter build web` / `flutter run -d chrome` for `complete_example` succeed after a clean `flutter pub get` from the monorepo root.
 
+**About `dart:ui is not available on this platform` at compile/run:** that is the same root cause with a clearer first error. Reproduced for `online_renderer_example` with `dart run lib/main.dart` (import path: `label_view.dart` → `material_ui` → `flutter` → `dart:ui`). `flutter run -d chrome` succeeds. This is **not** a missing Flutter dependency on `mapsforge_flutter` (it already depends on the Flutter SDK); it means the process was started as pure Dart (CLI / Dart run config) instead of a Flutter device target. Always run the example apps as Flutter apps.
+
 App modules in this checkout already use `compileSdk = 37`.
 
 If Android **plugin subprojects** fail AAR metadata checks, add this to the example’s root `android/build.gradle.kts` (Kotlin DSL; sets modern `compileSdk`, not `compileSdkVersion`). Guard `afterEvaluate` because Flutter’s `evaluationDependsOn(":app")` may already have evaluated `:app`:

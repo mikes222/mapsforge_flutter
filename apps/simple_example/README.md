@@ -48,15 +48,12 @@ flutter pub get
 ### 2. Run the Application
 
 ```bash
-# Create the necessary runtime
-flutter create .
-
-# Run on connected device/emulator
-flutter run
-
-# Or run in debug mode
-flutter run --debug
+# Run on a Flutter device (Chrome, Android, Windows, …) — not `dart run`
+flutter run -d chrome
+# or: flutter run --debug
 ```
+
+**Always use a Flutter run/launch configuration.** `dart run lib/main.dart` fails with `dart:ui is not available on this platform` because this is a Flutter UI app (`material_ui` → `flutter` → `dart:ui`). Platform folders are tracked; you usually do not need `flutter create .`.
 
 ### 3. What You'll See
 
