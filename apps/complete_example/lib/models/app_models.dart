@@ -105,7 +105,7 @@ class MapLocations {
     MapLocation(
       name: 'Berlin',
       description: 'German capital with comprehensive urban mapping',
-      url: 'berlin.map',
+      url: 'https://dailyflightbuddy.com/mapsforge_examples/berlin.map',
       centerLatitude: 52.5200,
       centerLongitude: 13.4050,
       defaultZoomLevel: 12,
@@ -114,7 +114,7 @@ class MapLocations {
     MapLocation(
       name: 'Paris',
       description: 'French capital with detailed metropolitan area',
-      url: 'paris.map',
+      url: 'https://dailyflightbuddy.com/mapsforge_examples/paris.map',
       centerLatitude: 48.8566,
       centerLongitude: 2.3522,
       defaultZoomLevel: 12,
@@ -148,30 +148,12 @@ class MapLocations {
       country: 'Germany',
     ),
     MapLocation(
-      name: 'Berlin',
-      description: 'Berlin',
-      url: 'https://dailyflightbuddy.com/mapsforge_examples/berlin.map',
-      centerLatitude: 52.52278,
-      centerLongitude: 13.38982,
-      defaultZoomLevel: 17,
-      country: 'Germany',
-    ),
-    MapLocation(
       name: 'Louvre',
       description: 'Louvre (indoor)',
       url: 'https://dailyflightbuddy.com/mapsforge_examples/Louvre.map',
       centerLatitude: 48.86085,
       centerLongitude: 2.33665,
       defaultZoomLevel: 16,
-      country: 'France',
-    ),
-    MapLocation(
-      name: 'Paris',
-      description: 'ile-de-france',
-      url: 'https://dailyflightbuddy.com/mapsforge_examples/ile-de-france.map',
-      centerLatitude: 48.86085,
-      centerLongitude: 2.33665,
-      defaultZoomLevel: 12,
       country: 'France',
     ),
     MapLocation(
