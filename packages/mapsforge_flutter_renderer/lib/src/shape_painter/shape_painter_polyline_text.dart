@@ -64,6 +64,10 @@ class ShapePainterPolylineText extends UiShapePainter<RenderinstructionPolylineT
     });
   }
 
+  /// The laid-out [caption] in [paint]. A text along a way is always one line – its collision box is one line high –
+  /// so it is not wrapped at the instruction's max text width.
+  ParagraphEntry _paragraphFor(String caption, UiPaint paint) => ParagraphCacheMgr().getEntry(caption, textPaint, paint, double.infinity);
+
   @override
   /// Renders text for a node.
   @override
@@ -73,12 +77,12 @@ class ShapePainterPolylineText extends UiShapePainter<RenderinstructionPolylineT
 
     MappointRelative relative = nodeProperties.getCoordinatesAbsolute().offset(renderContext.reference).offset(0, renderinstruction.dy);
     if (paintBack != null) {
-      ParagraphEntry entry = ParagraphCacheMgr().getEntry(renderInfo.caption!, textPaint, paintBack!, renderinstruction.getMaxTextWidth());
-      renderContext.canvas.drawTextRotated(entry.paragraph, renderInfo.rotateRadians, relative);
+      ParagraphEntry entry = _paragraphFor(renderInfo.caption!, paintBack!);
+      renderContext.canvas.drawTextRotatedCentered(entry.paragraph, renderInfo.rotateRadians, relative);
     }
     if (paintFront != null) {
-      ParagraphEntry entry = ParagraphCacheMgr().getEntry(renderInfo.caption!, textPaint, paintFront!, renderinstruction.getMaxTextWidth());
-      renderContext.canvas.drawTextRotated(entry.paragraph, renderInfo.rotateRadians, relative);
+      ParagraphEntry entry = _paragraphFor(renderInfo.caption!, paintFront!);
+      renderContext.canvas.drawTextRotatedCentered(entry.paragraph, renderInfo.rotateRadians, relative);
     }
   }
 
@@ -93,28 +97,23 @@ class ShapePainterPolylineText extends UiShapePainter<RenderinstructionPolylineT
       return;
     }
 
-    MapSize textSize = renderinstruction.getEstimatedTextBoundary(renderInfo.caption!, renderinstruction.strokeWidth);
-    lineSegmentPath = lineSegmentPath.reducePathForText(textSize.width, renderinstruction.repeatStart, renderinstruction.repeatGap);
-    if (lineSegmentPath.segments.isEmpty) return;
+    MapSize textSize = renderinstruction.getEstimatedPathTextBoundary(renderInfo.caption!, renderinstruction.strokeWidth);
+    List<LineSegment> chords = lineSegmentPath.textPositions(
+      textSize.width,
+      renderinstruction.repeatStart,
+      renderinstruction.repeatGap,
+      renderinstruction.fontSize / 2,
+    );
 
-    for (var segment in lineSegmentPath.segments) {
-      // So text isn't upside down
-      bool doInvert = segment.end.x <= segment.start.x;
-      Mappoint start;
-      double diff = (segment.length() - textSize.width) / 2;
-      if (doInvert) {
-        start = segment.pointAlongLineSegment(diff + textSize.width);
-      } else {
-        start = segment.pointAlongLineSegment(diff);
-      }
-
+    for (var chord in chords) {
+      MappointRelative centre = chord.pointAlongLineSegment(chord.length() / 2).offset(renderContext.reference);
       if (paintBack != null) {
-        ParagraphEntry entry = ParagraphCacheMgr().getEntry(renderInfo.caption!, textPaint, paintBack!, renderinstruction.getMaxTextWidth());
-        renderContext.canvas.drawTextRotated(entry.paragraph, renderContext.rotationRadian + segment.getTheta(), start.offset(renderContext.reference));
+        ParagraphEntry entry = _paragraphFor(renderInfo.caption!, paintBack!);
+        renderContext.canvas.drawTextRotatedCentered(entry.paragraph, renderContext.rotationRadian + chord.getTheta(), centre);
       }
       if (paintFront != null) {
-        ParagraphEntry entry = ParagraphCacheMgr().getEntry(renderInfo.caption!, textPaint, paintFront!, renderinstruction.getMaxTextWidth());
-        renderContext.canvas.drawTextRotated(entry.paragraph, renderContext.rotationRadian + segment.getTheta(), start.offset(renderContext.reference));
+        ParagraphEntry entry = _paragraphFor(renderInfo.caption!, paintFront!);
+        renderContext.canvas.drawTextRotatedCentered(entry.paragraph, renderContext.rotationRadian + chord.getTheta(), centre);
       }
     }
   }
