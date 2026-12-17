@@ -132,7 +132,7 @@ class RenderinstructionCaption extends Renderinstruction
       } else if (Renderinstruction.TEXT_WRAP_WIDTH == name) {
         // todo
       } else {
-        throw Exception("Parsing problems $name=$value");
+        XmlUtils.unknownAttribute(rootElement.name.toString(), name, value);
       }
     }
 

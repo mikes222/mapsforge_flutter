@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mapsforge_flutter_core/model.dart';
 import 'package:mapsforge_flutter_rendertheme/rendertheme.dart';
 import 'package:logging/logging.dart';
 import 'package:test/test.dart';
@@ -59,6 +60,64 @@ void main() {
     expect(RenderThemeBuilder.createFromString(xml), isNotNull);
   });
 
+  test('should ignore, and log, attributes it does not know', () {
+    // Themes written for other apps carry attributes this renderer does
+    // not read; one of them must not make the whole theme unreadable.
+    final xml = '''<?xml version="1.0" encoding="UTF-8"?>
+<rendertheme xmlns="http://mapsforge.org/renderTheme" version="6" future-root="1">
+  <rule e="way" k="natural" v="sea"><area fill="#ffffff" future-area="x" /></rule>
+  <rule e="node" k="place" v="*"><caption k="name" font-size="12" future-caption="y" /></rule>
+  <rule e="way" k="highway" v="*"><line stroke="#000000" stroke-width="1" future-line="z" /></rule>
+  <hillshading future-hillshading="1" />
+</rendertheme>
+''';
+    final warnings = _captureWarnings();
+
+    final theme = RenderThemeBuilder.createFromString(xml);
+    for (final element in ['<rendertheme>', '<area>', '<caption>', '<line>', '<hillshading>']) {
+      expect(warnings.where((m) => m.contains(element)), hasLength(1), reason: element);
+    }
+    // the instruction with the unknown attribute is kept
+    expect(theme.prepareZoomlevel(14).matchOpenWay(_tile, _way('highway', 'path')), hasLength(1));
+  });
+
+  test('should keep the instructions of a nested rule with an attribute it does not know', () {
+    // A nested rule that fails to parse is dropped with only a log entry,
+    // so the line below would silently disappear from the map.
+    final xml = '''<?xml version="1.0" encoding="UTF-8"?>
+<rendertheme xmlns="http://mapsforge.org/renderTheme" version="6">
+  <rule e="way" k="highway" v="*">
+    <rule e="way" k="highway" v="path"><line stroke="#000000" stroke-width="1" future-line="z" /></rule>
+  </rule>
+</rendertheme>
+''';
+    final warnings = _captureWarnings();
+
+    final theme = RenderThemeBuilder.createFromString(xml);
+    expect(theme.prepareZoomlevel(14).matchOpenWay(_tile, _way('highway', 'path')), hasLength(1));
+    expect(warnings.where((m) => m.contains('future-line')), hasLength(1));
+  });
+
+  test('should still refuse a malformed value of a known attribute', () {
+    final xml = '''<?xml version="1.0" encoding="UTF-8"?>
+<rendertheme xmlns="http://mapsforge.org/renderTheme" version="6">
+  <rule e="way" k="highway" v="*"><line stroke="#000000" stroke-width="-1" /></rule>
+</rendertheme>
+''';
+    expect(() => RenderThemeBuilder.createFromString(xml), throwsException);
+  });
+
+  test('should still refuse an unknown attribute on a rule', () {
+    // A rule attribute decides what matches; ignoring one would draw
+    // features the theme meant to leave out.
+    final xml = '''<?xml version="1.0" encoding="UTF-8"?>
+<rendertheme xmlns="http://mapsforge.org/renderTheme" version="6">
+  <rule e="way" k="highway" v="*" future-filter="1"><line stroke="#000000" /></rule>
+</rendertheme>
+''';
+    expect(() => RenderThemeBuilder.createFromString(xml), throwsException);
+  });
+
   test('should parse stylemenu', () {
     final xml = '''<?xml version="1.0" encoding="UTF-8"?>
 <rendertheme xmlns="http://mapsforge.org/renderTheme" version="6">
@@ -102,4 +161,28 @@ void _initLogging() {
   Logger.root.onRecord.listen((record) {
     print('${record.level.name}: ${record.time}: ${record.message}');
   });
+}
+
+final Tile _tile = Tile(0, 0, 14, 0);
+
+Way _way(String key, String value) => Way(
+  0,
+  [Tag(key, value)],
+  [
+    [const LatLong(0.001, 0.001), const LatLong(0.002, 0.002)],
+  ],
+  null,
+);
+
+/// Collects the messages of warnings logged until the end of the test.
+List<String> _captureWarnings() {
+  final previousLevel = Logger.root.level;
+  Logger.root.level = Level.ALL;
+  final warnings = <String>[];
+  final sub = Logger.root.onRecord.where((r) => r.level == Level.WARNING).listen((r) => warnings.add(r.message));
+  addTearDown(() async {
+    await sub.cancel();
+    Logger.root.level = previousLevel;
+  });
+  return warnings;
 }

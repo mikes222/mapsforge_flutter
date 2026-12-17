@@ -1,4 +1,16 @@
+import 'package:logging/logging.dart';
+
 class XmlUtils {
+  static final _log = Logger('XmlUtils');
+
+  /// An attribute this renderer does not know: logged and ignored, as a
+  /// newer or app-specific theme may carry attributes that only affect
+  /// how other apps draw it. The validation of known attributes is
+  /// unchanged.
+  static void unknownAttribute(String element, String name, String value) {
+    _log.warning("Ignoring unknown attribute $name=\"$value\" on <$element>");
+  }
+
   static final String PREFIX_ASSETS = "assets:";
   static final String PREFIX_FILE = "file:";
   static final String PREFIX_JAR = "jar:";
