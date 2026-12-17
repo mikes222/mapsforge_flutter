@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:complete_example/context_menu/my_context_menu.dart';
 import 'package:complete_example/marker/my_marker_datastore.dart';
+import 'package:complete_example/services/hillshading_native.dart';
 import 'package:complete_example/services/web_map_store.dart';
 import 'package:complete_example/widget/performance_widget.dart';
 import 'package:ecache/ecache.dart';
@@ -22,7 +23,6 @@ import 'package:mapsforge_flutter_renderer/shape_painter.dart';
 import 'package:mapsforge_flutter_renderer/ui.dart';
 import 'package:mapsforge_flutter_rendertheme/model.dart';
 import 'package:mapsforge_flutter_rendertheme/rendertheme.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../models/app_models.dart';
 
@@ -175,12 +175,8 @@ class _MapViewScreenState extends State<MapViewScreen> {
     MapsforgeSettingsMgr().setDeviceScaleFactor(ratio);
     MapsforgeSettingsMgr().setFontScaleFactor(ratio);
 
-    // Hillshading needs resources from filesystem (native only; path_provider on web is limited)
-    if (!kIsWeb) {
-      final directory = await getTemporaryDirectory();
-      // configure a loader to read images from the filesystem for hillshading
-      SymbolCacheMgr().addLoader("file:ele_res/", ImageFileLoader(pathPrefix: "${directory.path}/sicilia_oam/"));
-    }
+    // Hillshading / file: loaders need dart:io (no-op stub on web).
+    await configureNativeSymbolFileLoader();
 
     Renderer renderer;
     Renderer? renderer2;
@@ -201,15 +197,13 @@ class _MapViewScreenState extends State<MapViewScreen> {
       // Isolates are not available on web.
       renderer = DatastoreRenderer(datastore!, _rendertheme!, useIsolateReader: !kIsWeb && !StorageMgr().isEnabled());
       //renderer = DummyRenderer(delayMilliseconds: 500);
-      if (widget.configuration.renderTheme == RenderTheme.hillshadingTheme) {
+      final hillshaded = await wrapWithHillshadingIfNeeded(
+        baseRenderer: renderer,
+        enableHillshading: widget.configuration.renderTheme == RenderTheme.hillshadingTheme,
+      );
+      if (hillshaded != null) {
         renderer2 = renderer;
-        final hgtProvider = NoaaFileProvider(directoryPath: (await getTemporaryDirectory()).path);
-        //final hgtProvider = HgtFileProvider(directoryPath: (await getTemporaryDirectory()).path);
-        renderer = HgtRenderer(
-          tileColorRenderer: HgtTileColorRenderer(maxElevation: 2000),
-          //tileColorRenderer: HgtTileHillshadingRenderer(hgtFileProvider: hgtProvider),
-          hgtProvider: hgtProvider,
-        );
+        renderer = hillshaded;
       }
     } else if (widget.configuration.rendererType == RendererType.openStreetMap) {
       renderer = OsmOnlineRenderer();

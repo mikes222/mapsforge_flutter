@@ -118,7 +118,11 @@ curl -sD - -o NUL -X OPTIONS \
 
 Web `'Color' isn't a type` cascades are a **Dart/Flutter analyzer/compiler** issue, **not** Android AAPT/Gradle. Raising `compileSdk` cannot fix them.
 
-`complete_example` no longer depends on `system_info2` (that package broke web JS compile via large integer literals). `MemoryMgr` is a no-op reporter on all platforms. App modules in this checkout already use `compileSdk = 37`.
+`complete_example` no longer depends on `system_info2` (that package broke web JS compile via large integer literals — first error is usually `0x7fffffffffffffff can't be represented exactly in JavaScript` in `memory_windows.dart`, not a Color storm). `MemoryMgr` is a no-op reporter on all platforms.
+
+**About `'Color' isn't a type` storms:** that cascade means `dart:ui` failed to resolve (first error is often `Target of URI doesn't exist: 'dart:ui'`). It shows up when analyzing Flutter/`material_ui` sources without a Flutter package config. It is **not** fixed by raising Android `compileSdk`. On Flutter 3.50.2, `flutter build web` / `flutter run -d chrome` for `complete_example` succeed after a clean `flutter pub get` from the monorepo root.
+
+App modules in this checkout already use `compileSdk = 37`.
 
 If Android **plugin subprojects** fail AAR metadata checks, add this to the example’s root `android/build.gradle.kts` (Kotlin DSL; sets modern `compileSdk`, not `compileSdkVersion`). Guard `afterEvaluate` because Flutter’s `evaluationDependsOn(":app")` may already have evaluated `:app`:
 
