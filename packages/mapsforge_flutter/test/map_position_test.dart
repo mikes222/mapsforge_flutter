@@ -142,5 +142,58 @@ void main() {
       expect(center.y, greaterThanOrEqualTo(0.0));
       expect(center.y, lessThanOrEqualTo(projection.mapsize));
     });
+
+    group('moveCenter keeps the center on the world', () {
+      test('past the south and east edges it stops at mapsize', () {
+        final mapSize = position.projection.mapsize.toDouble();
+        final moved = position.moveCenter(mapSize * 3, mapSize * 3);
+        expect(moved.getCenter().x, equals(mapSize));
+        expect(moved.getCenter().y, equals(mapSize));
+        // A further move back starts from the edge, not from far outside it.
+        final back = moved.moveCenter(-10, -10);
+        expect(back.getCenter().x, closeTo(mapSize - 10, 1e-9));
+        expect(back.getCenter().y, closeTo(mapSize - 10, 1e-9));
+      });
+
+      test('past the north and west edges it stops at 0', () {
+        final mapSize = position.projection.mapsize.toDouble();
+        final moved = position.moveCenter(-mapSize * 3, -mapSize * 3);
+        expect(moved.getCenter().x, equals(0));
+        expect(moved.getCenter().y, equals(0));
+      });
+
+      test('repeated moves past the edge do not accumulate', () {
+        final mapSize = position.projection.mapsize.toDouble();
+        var moved = position;
+        for (var i = 0; i < 20; i++) {
+          moved = moved.moveCenter(mapSize, mapSize);
+        }
+        final back = moved.moveCenter(-1, -1);
+        expect(back.getCenter().x, closeTo(mapSize - 1, 1e-9));
+        expect(back.getCenter().y, closeTo(mapSize - 1, 1e-9));
+      });
+
+      test('past one edge only, the other axis still moves and lat/lon follow the clamped center', () {
+        final mapSize = position.projection.mapsize.toDouble();
+        final start = position.getCenter();
+        final moved = position.moveCenter(mapSize * 2, -30);
+        expect(moved.getCenter().x, equals(mapSize));
+        expect(moved.getCenter().y, closeTo(start.y - 30, 1e-9));
+        expect(moved.longitude, closeTo(180, 1e-9));
+        expect(moved.latitude, closeTo(position.projection.pixelYToLatitude(start.y - 30), 1e-9));
+
+        final south = position.moveCenter(0, mapSize * 2);
+        expect(south.getCenter().x, closeTo(start.x, 1e-9));
+        expect(south.getCenter().y, equals(mapSize));
+        expect(south.latitude, closeTo(-85.05112877980659, 1e-6));
+      });
+
+      test('a move inside the world is unchanged', () {
+        final start = position.getCenter();
+        final moved = position.moveCenter(25, -40);
+        expect(moved.getCenter().x, closeTo(start.x + 25, 1e-9));
+        expect(moved.getCenter().y, closeTo(start.y - 40, 1e-9));
+      });
+    });
   });
 }
