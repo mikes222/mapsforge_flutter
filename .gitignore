@@ -27,14 +27,15 @@
 .pub/
 build/
 
-# Android related
-**/android/**/gradle-wrapper.jar
+# Android related (keep secrets / local machine state out; track example app trees)
 **/android/.gradle
 **/android/captures/
-**/android/gradlew
-**/android/gradlew.bat
 **/android/local.properties
 **/android/**/GeneratedPluginRegistrant.java
+**/android/**/*.keystore
+**/android/**/key.properties
+**/android/.cxx/
+**/android/**/.cxx/
 
 # iOS/XCode related
 **/ios/**/*.mode1v3
@@ -79,17 +80,20 @@ simplified_example/android/app/.cxx/Debug/yj1057m5/hash_key.txt
 simplified_example/android/app/.cxx/Debug/yj1057m5/arm64-v8a/additional_project_files.txt
 simplified_example/android/app/.cxx/
 test.map
-mapfile_converter/linux/
-mapfile_converter/windows/.gitignore
-mapfile_converter/windows/
 example/assets/render_themes/lightrender.xml
-android/
-ios/.gitignore
-ios/
-linux/
-macos/
-web/
-windows/
+
+# Flutter example apps under apps/*_example track android/ios/web/linux/macos/windows.
+# CLI converters are not Flutter UI apps — keep any accidental platform trees out of git.
+apps/mapfile_converter/linux/
+apps/mapfile_converter/windows/
+apps/mapfile_converter/windows/.gitignore
+apps/globe_dem_converter/android/
+apps/globe_dem_converter/ios/
+apps/globe_dem_converter/web/
+apps/globe_dem_converter/linux/
+apps/globe_dem_converter/macos/
+apps/globe_dem_converter/windows/
+
 devtools_options.yaml
 *.tmp
 **/coverage/
