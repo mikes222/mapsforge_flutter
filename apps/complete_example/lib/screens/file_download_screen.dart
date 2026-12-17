@@ -33,13 +33,7 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
   void initState() {
     super.initState();
     _downloadService = PlatformFileDownloadService();
-
-    // For web, start download immediately since user interaction is required
-    if (kIsWeb) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _startDownload();
-      });
-    }
+    // Web: wait for the user to choose OPFS download vs HTTP Range streaming.
   }
 
   @override
@@ -63,51 +57,31 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
               }
               return Column(
                 children: [
-                  _buildMapView(), const SizedBox(height: 16), // Location selector for native platforms
+                  _buildMapView(),
+                  const SizedBox(height: 16),
                   if (!kIsWeb && !_isDownloadStarted)
                     DownloadLocationSelector(filename: widget.configuration.location.getLocalfilename(), onLocationSelected: _onLocationSelected),
                   const SizedBox(height: 16),
-                  // Download progress
                   if (_isDownloadStarted) ...[
                     LinearProgressIndicator(value: percent / 100.0, minHeight: 16),
                     const SizedBox(height: 8),
                     Text('$percent % completed'),
                   ],
-
-                  // Error message
                   if (_errorMessage != null) ErrorhelperWidget(error: _errorMessage!, stackTrace: _stacktrace),
-
                   if (!kIsWeb && !_isDownloadStarted) _buildStartDownloadButton(),
-                  // Web download info
-                  if (kIsWeb && !_isDownloadStarted) _buildWebDownloadProgressInfo(),
-                  Text("$_downloadPath"),
-                  if (percent == 100 && _errorMessage == null) _buildNavigateToMapButton(),
-                  // Retry button
+                  if (kIsWeb && !_isDownloadStarted) ...[
+                    _buildWebOptionsInfo(),
+                    _buildWebOpfsDownloadButton(),
+                    _buildWebHttpRangeButton(),
+                  ],
+                  if (_downloadPath != null) Text("$_downloadPath"),
+                  if (percent == 100 && _errorMessage == null) _buildNavigateToMapButton(useHttpRange: false),
                   if (_errorMessage != null) _buildRetryButton(),
                   if (widget.configuration.renderTheme == RenderTheme.hillshadingTheme)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: Text("Store the hgt-files into /data/user/0/com.example.complete_example/cache"),
                     ),
-                  // Container(
-                  //   width: double.infinity,
-                  //   margin: const EdgeInsets.only(top: 16),
-                  //   child: ElevatedButton.icon(
-                  //     onPressed: () async {
-                  //       String destination = _downloadPath!.substring(0, _downloadPath!.lastIndexOf("/"));
-                  //       await UnzipService().unzipAbsolute(
-                  //         _downloadPath!,
-                  //         destination,
-                  //         onProgress: (int received, int total, String what) {
-                  //           print("$what: $received / $total");
-                  //         },
-                  //       );
-                  //     },
-                  //     icon: const Icon(Icons.folder_zip),
-                  //     label: const Text('Unzip'),
-                  //     style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
-                  //   ),
-                  // ),
                 ],
               );
             },
@@ -128,6 +102,14 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
     });
 
     _downloadFuture = _downloadMap();
+  }
+
+  void _openHttpRangeMap() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (context) => MapViewScreen(configuration: widget.configuration, useHttpRange: true),
+      ),
+    );
   }
 
   Future<void> _downloadMap() async {
@@ -180,7 +162,6 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
     if (total != -1) {
       setState(() {
         percent = (received / total * 100).round();
-        //print("$percent %");
       });
     }
   }
@@ -198,12 +179,14 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
             Icon(Icons.map, size: 120, color: Colors.blue.shade700),
             const SizedBox(height: 24),
             Text(
-              'Map View Download',
+              kIsWeb ? 'Offline map (web)' : 'Map View Download',
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(color: Colors.blue.shade700, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
             Text(
-              'Please wait until the download is complete',
+              kIsWeb
+                  ? 'Download into OPFS, or stream required chunks from the server via HTTP Range.'
+                  : 'Please wait until the download is complete',
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.blue.shade600),
               textAlign: TextAlign.center,
             ),
@@ -231,7 +214,7 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
     );
   }
 
-  Widget _buildNavigateToMapButton() {
+  Widget _buildNavigateToMapButton({required bool useHttpRange}) {
     return Column(
       children: [
         Container(
@@ -241,7 +224,11 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
             onPressed: () {
               Navigator.of(context).pushReplacement(
                 MaterialPageRoute(
-                  builder: (context) => MapViewScreen(configuration: widget.configuration, downloadPath: _downloadPath),
+                  builder: (context) => MapViewScreen(
+                    configuration: widget.configuration,
+                    downloadPath: _downloadPath,
+                    useHttpRange: useHttpRange,
+                  ),
                 ),
               );
             },
@@ -254,7 +241,7 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
     );
   }
 
-  Widget _buildWebDownloadProgressInfo() {
+  Widget _buildWebOptionsInfo() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -269,16 +256,44 @@ class _FileDownloadScreenState extends State<FileDownloadScreen> {
           Icon(Icons.info, color: Colors.blue.shade600),
           const SizedBox(height: 8),
           Text(
-            'Web / OPFS Download',
+            'Web map access',
             style: TextStyle(color: Colors.blue.shade600, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 4),
           Text(
-            'The map is downloaded in Range chunks into the Origin Private File System (OPFS), then opened via ReadbufferOpfs. The whole file is never kept in RAM.',
+            'Both options need CORS + HTTP Range on the map host '
+            '(see doc/web-opfs-readbuffer.md). Neither loads the whole .map into RAM.\n\n'
+            'URL: ${widget.configuration.location.url}',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.blue.shade700),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWebOpfsDownloadButton() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 16),
+      child: ElevatedButton.icon(
+        onPressed: _startDownload,
+        icon: const Icon(Icons.download),
+        label: const Text('Download to OPFS, then open'),
+        style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
+      ),
+    );
+  }
+
+  Widget _buildWebHttpRangeButton() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 12),
+      child: OutlinedButton.icon(
+        onPressed: _openHttpRangeMap,
+        icon: const Icon(Icons.cloud_download_outlined),
+        label: const Text('Open via HTTP Range (no download)'),
+        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
       ),
     );
   }

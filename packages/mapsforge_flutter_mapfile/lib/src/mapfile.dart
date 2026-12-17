@@ -264,7 +264,7 @@ class Mapfile extends MapDatastore {
   /// [preferredLanguage] can be used to select a specific language for labels.
   ///
   /// Avoid for large mapfiles (hundreds of MB); use [createFromSource] with
-  /// a file or OPFS-backed [ReadbufferSource] instead.
+  /// a file, OPFS, or HTTP Range [ReadbufferSource] instead.
   static Future<Mapfile> createFromContent({required Uint8List content, String? preferredLanguage}) async {
     assert(content.isNotEmpty);
     Mapfile mapFile = Mapfile._(preferredLanguage);

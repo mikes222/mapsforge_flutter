@@ -40,6 +40,15 @@ flutter run -d chrome
 
 Platform folders and `.metadata` are tracked. In Android Studio / VS Code, use a **Flutter** run configuration, not a Dart-only one on `main.dart`.
 
+### Web offline maps
+
+For large remote `.map` files (e.g. Austria), the download screen offers:
+
+- **Download to OPFS, then open** — Range chunks written into OPFS (`ReadbufferOpfs`)
+- **Open via HTTP Range (no download)** — on-demand Range GETs (`ReadbufferHttp`)
+
+Both need CORS + `Accept-Ranges` on the map host — see `doc/web-opfs-readbuffer.md`.
+
 
 ## Features
 

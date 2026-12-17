@@ -19,3 +19,10 @@ Future<String> downloadMapToOpfs({
 Future<Datastore> openMapfileFromOpfs(String fileName) {
   return Mapfile.createFromSource(source: ReadbufferOpfs(fileName));
 }
+
+/// Opens a remote mapfile with on-demand HTTP Range reads (no OPFS download).
+///
+/// Requires CORS + Accept-Ranges on the map host (see `doc/web-opfs-readbuffer.md`).
+Future<Datastore> openMapfileFromHttpRange(String url) {
+  return Mapfile.createFromSource(source: ReadbufferHttp(url));
+}

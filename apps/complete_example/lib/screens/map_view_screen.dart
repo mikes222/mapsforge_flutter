@@ -28,9 +28,19 @@ import '../models/app_models.dart';
 class MapViewScreen extends StatefulWidget {
   final AppConfiguration configuration;
 
+  /// Native filesystem path or OPFS basename after download.
   final String? downloadPath;
 
-  const MapViewScreen({super.key, required this.configuration, this.downloadPath});
+  /// When true on web, open the configured map URL via on-demand HTTP Range
+  /// (`ReadbufferHttp`) instead of a previously downloaded OPFS file.
+  final bool useHttpRange;
+
+  const MapViewScreen({
+    super.key,
+    required this.configuration,
+    this.downloadPath,
+    this.useHttpRange = false,
+  });
 
   @override
   State<MapViewScreen> createState() => _MapViewScreenState();
@@ -182,8 +192,14 @@ class _MapViewScreenState extends State<MapViewScreen> {
     if (widget.configuration.rendererType.isOffline) {
       final mapName = (widget.downloadPath ?? widget.configuration.location.getLocalfilename()).replaceAll('.zip', '.map');
       if (kIsWeb) {
-        // Web: OPFS-backed ReadbufferOpfs + main-thread Mapfile (isolates unsupported).
-        datastore = await openMapfileFromOpfs(mapName);
+        // Web: main-thread Mapfile (isolates unsupported).
+        // Option A: on-demand HTTP Range from the configured URL.
+        // Option B: OPFS file previously filled by chunked download.
+        if (widget.useHttpRange) {
+          datastore = await openMapfileFromHttpRange(widget.configuration.location.url);
+        } else {
+          datastore = await openMapfileFromOpfs(mapName);
+        }
       } else {
         datastore = await IsolateMapfile.createFromFile(filename: mapName);
       }

@@ -1,31 +1,44 @@
-# Web large mapfiles via OPFS
+# Web large mapfiles: OPFS and HTTP Range
 
 ## Split of responsibilities
 
 | Layer | Responsibility |
 | --- | --- |
-| **App** | Download the `.map` in Range chunks and write each chunk into OPFS as it arrives. Never buffer the whole file in memory. |
-| **Library** | Random-access reads through `ReadbufferOpfs` (`ReadbufferSource`) and parsing via `Mapfile.createFromSource`. |
+| **App (option B — OPFS)** | Download the `.map` in Range chunks and write each chunk into OPFS as it arrives. Never buffer the whole file in memory. |
+| **App (option A — HTTP Range)** | Pass the map URL into `Mapfile.createFromSource` / `ReadbufferHttp` (or `createReadbufferSource(https://…)`). No local copy. |
+| **Library** | Random-access reads through `ReadbufferOpfs` or `ReadbufferHttp` (`ReadbufferSource`) and parsing via `Mapfile.createFromSource`. |
 
-There is **no** library URL+Range reader on this path. The library only reads local OPFS.
+Both options use HTTP Range for byte access. Neither may fall back to a full-file GET that loads a huge `.map` into RAM.
 
 ## API
 
-- `ReadbufferOpfs(fileName)` / `ReadbufferOpfs.fromHandle(handle)` — web (JS + Wasm)
-- `Mapfile.createFromSource(source: …)` — any platform
-- `createReadbufferSource(name)` on web → OPFS basename
+| Class / helper | Role |
+| --- | --- |
+| `ReadbufferHttp(url)` | On-demand Range GETs from a URL (web JS + Wasm) |
+| `ReadbufferOpfs(fileName)` / `ReadbufferOpfs.fromHandle(handle)` | Random-access reads from OPFS (web JS + Wasm) |
+| `Mapfile.createFromSource(source: …)` | Any platform |
+| `createReadbufferSource(name)` on web | `http(s)://…` → `ReadbufferHttp`; otherwise OPFS basename → `ReadbufferOpfs` |
 
 ## Demo app: `complete_example` (web)
 
-On web, offline maps are downloaded with concurrent Range GETs into OPFS (serialized chunk writes; never the whole file in RAM), then opened with `Mapfile.createFromSource` + `ReadbufferOpfs`. Pick any remote map in the UI (e.g. **Austria** → `austria.map`). Main-thread `Mapfile` is used on web (no `IsolateMapfile`).
+On web, choosing an offline location (e.g. **Austria** → `austria.map`) opens a screen with two paths:
 
-`simple_example` stays the small Monaco asset demo (`createFromContent`); it does not use OPFS.
+1. **Download to OPFS, then open** — concurrent Range GETs written into OPFS; then `ReadbufferOpfs`.
+2. **Open via HTTP Range (no download)** — `ReadbufferHttp` fetches only the mapfile chunks the parser/renderer asks for.
+
+Main-thread `Mapfile` is used on web (no `IsolateMapfile`).
+
+`simple_example` stays the small Monaco asset demo (`createFromContent`); it does not use OPFS or HTTP Range.
 
 ## CORS requirements (map host) — required for Chrome
 
-Probed 2026-12-16 (Europe/Vienna): the map URL supports `Accept-Ranges: bytes` and returns `206` for Range GETs, but **still sends no `Access-Control-*` headers**. `OPTIONS` returns **405 Not Allowed**. Chrome then fails with `TypeError: Failed to fetch` on the first cross-origin `HEAD` from `http://localhost:<port>`.
+Probed 2026-12-16 (Europe/Vienna): Range/`Accept-Ranges` worked, but CORS was missing (`OPTIONS` 405).
 
-This is a **server CORS** issue, not a full-file download bug. Chunked Range downloads cannot work from the browser until CORS is fixed. Do **not** work around by buffering the whole `.map` in RAM.
+Re-probed 2026-12-17 19:14 (Europe/Vienna): `austria.map` now returns the required CORS headers (`Allow-Origin: *`, `Allow-Methods`, `Allow-Headers: Range`, `Expose-Headers`) and `OPTIONS` → **204**. Keep these requirements if the host config changes.
+
+If CORS regresses, Chrome fails with `TypeError: Failed to fetch` on the first cross-origin `HEAD`/`Range` from `http://localhost:<port>`. That is a **server CORS** issue — do **not** work around by buffering the whole `.map` in RAM.
+
+`ReadbufferHttp` and the OPFS downloader both **refuse** HTTP 200 responses that return more bytes than requested for a Range GET.
 
 ### What the browser needs
 
@@ -34,7 +47,7 @@ For Flutter web (origin typically `http://localhost:XXXX`):
 | Request | Why |
 | --- | --- |
 | `HEAD` / `GET` response | Must include `Access-Control-Allow-Origin` (`*` or the exact localhost origin). Otherwise even a “simple” HEAD fails with Failed to fetch. |
-| `OPTIONS` preflight | Required because chunked download sets the non-safelisted `Range` request header. Must **not** be 405. |
+| `OPTIONS` preflight | Required because Range GETs set the non-safelisted `Range` request header. Must **not** be 405. |
 | `Allow-Headers: Range` | So the preflight permits Range GETs. |
 | `Expose-Headers` | So JS can read `Content-Length` / `Content-Range`. |
 
@@ -165,6 +178,9 @@ Note: root `.gitignore` contains `android/`, so platform Gradle files are **not*
 `readbuffer_factory.dart` selects:
 
 - `dart.library.io` → filesystem `ReadbufferFile`
-- `dart.library.js_interop` → OPFS `ReadbufferOpfs` (JS and Wasm)
+- `dart.library.js_interop` → web factory:
+  - `FileSystemFileHandle` argument → `ReadbufferOpfs.fromHandle`
+  - `http(s)://` URL → `ReadbufferHttp`
+  - otherwise → `ReadbufferOpfs` (OPFS basename)
 
-Legacy `dart:html` URL/File readers remain in-tree but are not wired by the factory.
+Legacy `dart:html` / Dio URL readers remain in-tree but are not wired by the factory (they also had unsafe full-GET size fallbacks).
