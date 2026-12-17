@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:ecache/ecache.dart';
 import 'package:flutter/services.dart';
+import 'package:mapsforge_flutter_core/model.dart';
 import 'package:mapsforge_flutter_core/utils.dart';
 import 'package:mapsforge_flutter_renderer/src/cache/image_builder.dart';
 import 'package:mapsforge_flutter_renderer/src/cache/image_bundle_loader.dart';
@@ -69,6 +70,23 @@ class FileSymbolCache extends SymbolCache {
       return _createSymbol(src, width, height);
     });
     return symbolImage.clone();
+  }
+
+  /// Returns the intrinsic size of the SVG or PNG at [src], or null if it
+  /// cannot be loaded or read. The bytes are kept in the resource cache, so
+  /// drawing the symbol later usually does not load them again.
+  @override
+  Future<MapSize?> getIntrinsicSize(String src) async {
+    if (src.isEmpty) return null;
+    try {
+      Uint8List? byteData = await _loadResource(src);
+      if (byteData == null) return null;
+      if (src.toLowerCase().endsWith(".svg")) return await imageBuilder.getSvgSize(byteData);
+      if (src.toLowerCase().endsWith(".png")) return await imageBuilder.getPngSize(byteData);
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Uint8List?> _loadResource(String src) {
