@@ -92,7 +92,7 @@ class RenderinstructionArea extends Renderinstruction with BaseSrcMixin, BitmapS
       } else if (Renderinstruction.SYMBOL_WIDTH == name) {
         setBitmapWidth(XmlUtils.parseNonNegativeInteger(name, value));
       } else {
-        throw Exception("Parsing problems $name=$value");
+        XmlUtils.unknownAttribute(rootElement.name.toString(), name, value);
       }
     }
   }
