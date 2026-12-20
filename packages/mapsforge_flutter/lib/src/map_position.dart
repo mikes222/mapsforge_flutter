@@ -293,9 +293,16 @@ class MapPosition {
   }
 
   /// Moves the center of the map in relative pixel coordinates.
+  ///
+  /// The center stays on the world: it is clamped to `[0, mapsize]` on both
+  /// axes, so a drag or fling past the south or east edge stops there just as
+  /// one past the north or west edge does. Without the upper bound the stored
+  /// center kept moving while [latitude]/[longitude] stopped at the edge, and
+  /// the visible area left the world entirely (a blank map).
   MapPosition moveCenter(double dx, double dy) {
-    double x = max(getCenter().x + dx, 0);
-    double y = max(getCenter().y + dy, 0);
+    final double mapSize = _projection.mapsize.toDouble();
+    double x = (getCenter().x + dx).clamp(0, mapSize);
+    double y = (getCenter().y + dy).clamp(0, mapSize);
     return MapPosition._(
       latitude: _projection.pixelYToLatitude(y),
       longitude: _projection.pixelXToLongitude(x),
