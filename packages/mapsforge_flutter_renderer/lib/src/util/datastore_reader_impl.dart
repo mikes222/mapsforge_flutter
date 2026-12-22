@@ -44,6 +44,7 @@ class IsolateDatastoreReader implements DatastoreReader {
       _reader = null;
       return null;
     }
+    if (request is DatastoreReaderIsolateBoundingBoxRequest) return _reader!.datastore.getBoundingBox();
     DatastoreReaderIsolateRequest r = request as DatastoreReaderIsolateRequest;
     if (r.rightLower == null) return _reader!.read(r.tile, r.renderthemeLevel);
     return _reader!.readLabels(r.tile, r.rightLower!, r.renderthemeLevel);
@@ -57,6 +58,11 @@ class IsolateDatastoreReader implements DatastoreReader {
   @override
   Future<LayerContainerCollection?> readLabels(Tile leftUpper, Tile rightLower, RenderthemeZoomlevel renderthemeLevel) async {
     return _isolateInstance.compute(DatastoreReaderIsolateRequest(leftUpper, renderthemeLevel, rightLower: rightLower));
+  }
+
+  @override
+  Future<BoundingBox> getBoundingBox() async {
+    return _isolateInstance.compute(DatastoreReaderIsolateBoundingBoxRequest());
   }
 
   /// Lets the isolate dispose its copy of the datastore (closing the files it opened), then kills it. Reads still
@@ -88,6 +94,11 @@ class DatastoreReaderIsolateDisposeRequest {}
 
 //////////////////////////////////////////////////////////////////////////////
 
+/// A message to request the bounding box of the datastore in the isolate.
+class DatastoreReaderIsolateBoundingBoxRequest {}
+
+//////////////////////////////////////////////////////////////////////////////
+
 /// A message to request the reading of map data in the isolate.
 class DatastoreReaderIsolateRequest {
   final Tile tile;
@@ -113,6 +124,9 @@ class DatastoreReaderImpl implements DatastoreReader {
   final bool highDetailWays;
 
   DatastoreReaderImpl(this.datastore, {this.highDetailWays = false});
+
+  @override
+  Future<BoundingBox> getBoundingBox() => datastore.getBoundingBox();
 
   /// Reads the map data for a single [tile] and processes it against the
   /// [renderthemeLevel].
