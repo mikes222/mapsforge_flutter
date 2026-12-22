@@ -142,8 +142,11 @@ class RenderThemeBuilder {
     renderTheme.baseStrokeWidth = baseStrokeWidth;
     renderTheme.baseTextSize = baseTextSize;
     if (_styleMenu != null && _styleMenu!.defaultValue != null) {
-      Set<String> categories = _styleMenu!.categoriesForLayerId(_styleMenu!.defaultValue!);
-      renderTheme.setCategories(categories);
+      // A defaultvalue that names no layer selects nothing, so nothing is filtered.
+      if (_styleMenu!.layerById(_styleMenu!.defaultValue!) != null) {
+        Set<String> categories = _styleMenu!.categoriesForLayerId(_styleMenu!.defaultValue!);
+        renderTheme.setCategories(categories);
+      }
     } else if (_styleMenu != null) {
       Set<String> categories = _styleMenu!.categoriesForDefault();
       if (categories.isNotEmpty) renderTheme.setCategories(categories);
